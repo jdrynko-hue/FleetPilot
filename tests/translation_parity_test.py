@@ -9,7 +9,7 @@ from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parents[1] / 'lib' / 'core' / 'localization.dart'
 BLOCK = re.compile(r'^  "([a-z]{2})": <String, String>\{', re.MULTILINE)
-KEY = re.compile(r'^\s{4}"([A-Za-z0-9_]+)"\s*:', re.MULTILINE)
+KEY = re.compile(r"""^ {4}(['"])([A-Za-z0-9_]+)\1\s*:""", re.MULTILINE)
 
 
 def load():
@@ -18,7 +18,7 @@ def load():
     blocks = {}
     for i, match in enumerate(heads):
         end = heads[i + 1].start() if i + 1 < len(heads) else len(text)
-        blocks[match.group(1)] = KEY.findall(text[match.start():end])
+        blocks[match.group(1)] = [key for _, key in KEY.findall(text[match.start():end])]
     return blocks
 
 
