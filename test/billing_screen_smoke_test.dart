@@ -9,20 +9,20 @@ void main() {
   final now = DateTime.utc(2026, 11, 26);
 
   FleetTrialCheckoutState trialState({
-    bool qaSandbox = true,
+    bool sandbox = true,
     String? billingProvider = 'manual',
     String status = 'trialing',
     DateTime? endsAt,
   }) => fleetTrialCheckoutState(
-    qaSandbox: qaSandbox,
+    sandbox: sandbox,
     billingProvider: billingProvider,
     status: status,
     trialEndsAt: endsAt,
     now: now,
   );
 
-  test('only a manual trial on the QA Sandbox is subject to the cutoff', () {
-    expect(trialState(qaSandbox: false), FleetTrialCheckoutState.notApplicable);
+  test('only a manual trial on Sandbox is subject to the cutoff', () {
+    expect(trialState(sandbox: false), FleetTrialCheckoutState.notApplicable);
     expect(
       trialState(billingProvider: 'stripe'),
       FleetTrialCheckoutState.notApplicable,

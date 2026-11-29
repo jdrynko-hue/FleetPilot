@@ -98,11 +98,25 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const currency = country === "GB" ? "gbp" : country === "PL" ? "pln" : eurozone.has(country) ? "eur" : null;
     if (!currency) return reply({ error: "Billing in your company's country is not available yet" }, 409);
     const subscriptions = await readRows("company_subscriptions", {
-      select: "status,billing_provider,stripe_customer_id,stripe_subscription_id",
+      select: "status,billing_provider,stripe_customer_id,stripe_subscription_id,trial_ends_at",
       company_id: "eq." + companyId,
     });
     if (subscriptions.length !== 1) return reply({ error: "Company subscription is missing" }, 409);
     const current = subscriptions[0];
+    // Supabase grants manual trials before the first paid Checkout.
+    if (current.billing_provider === "manual" && current.status === "trialing") {
+      const trialEnd = typeof current.trial_ends_at === "string" ? Date.parse(current.trial_ends_at) : NaN;
+      if (!Number.isFinite(trialEnd)) {
+        return reply({ error: "Unable to confirm your fleet trial end date", code: "fleet_trial_unverified" }, 409);
+      }
+      if (trialEnd > Date.now()) {
+        return reply({
+          error: "Paid checkout opens after your fleet trial ends",
+          code: "fleet_trial_active",
+          trial_ends_at: current.trial_ends_at,
+        }, 409);
+      }
+    }
     if (current.billing_provider === "stripe" && typeof current.stripe_subscription_id === "string"
       && current.stripe_subscription_id.length > 0) {
       // Restart is permitted only after verifying that the old Stripe TEST
