@@ -20,7 +20,7 @@ on:
       - 'tools/verify_flutter_toolchain.py'
       - 'tool/flutter-toolchain.json'
       - 'tools/prepare_marketing_release.py'
-      - '.github/workflows/full-regression.yml'
+      - '.github/workflows/**'
   push:
     branches: [main]
     paths:
@@ -41,7 +41,7 @@ on:
       - 'tools/verify_flutter_toolchain.py'
       - 'tool/flutter-toolchain.json'
       - 'tools/prepare_marketing_release.py'
-      - '.github/workflows/full-regression.yml'
+      - '.github/workflows/**'
   workflow_dispatch:
 
 permissions:
@@ -52,6 +52,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  workflow-credentials:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install PyYAML==6.0.3
+      - run: python3 -B tests/workflow_secrets_test.py -v
+
   qa-artifact-integrity:
     runs-on: ubuntu-latest
     timeout-minutes: 3
