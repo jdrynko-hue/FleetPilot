@@ -10,13 +10,15 @@ const serviceKey = process.env.FLEET_QA_SUPABASE_SERVICE_ROLE_KEY;
 const stripeKey = process.env.FLEET_QA_STRIPE_SECRET_KEY;
 const signingSecret = process.env.FLEET_QA_STRIPE_WEBHOOK_SECRET;
 const report = [];
+let checkpoint;
 
 async function step(name, expected, run) {
   try {
+    checkpoint = undefined;
     const evidence = await run();
     report.push({ step: name, expected, result: 'PASS', evidence });
   } catch (error) {
-    report.push({ step: name, expected, observed: error.name, result: 'FAIL' });
+    report.push({ step: name, expected, observed: error.name, checkpoint, result: 'FAIL' });
     throw error;
   }
 }
@@ -124,21 +126,31 @@ async function sessionFromCheckout(response, company) {
 }
 
 async function fillCard(page, number) {
-  const card = page.locator('[name="cardNumber"]');
+  const form = page.frameLocator('iframe[title="Secure embedded form frame"]');
+  const card = form.getByRole('textbox', { name: 'Card number', exact: true });
+  checkpoint = 'choose card';
+  await form.getByRole('button', { name: 'Card', exact: true }).or(card).first().waitFor();
   if (!await card.isVisible()) {
-    await page.getByRole('button', { name: /^Card$/i }).click();
+    await form.getByRole('button', { name: 'Card', exact: true }).click();
   }
+
+  checkpoint = 'fill card details';
   await card.fill(number);
-  await page.locator('[name="cardExpiry"]').fill('1234');
-  await page.locator('[name="cardCvc"]').fill('123');
-  await page.locator('[name="billingName"]').fill('Fleet Sandbox test');
-  await page.locator('[name="billingCountry"]').selectOption('GB');
-  const manualAddress = page.getByText(/enter address manually/i);
+  await form.getByRole('textbox', { name: 'Expiration (MM/YY)' }).fill('1234');
+  await form.getByRole('textbox', { name: 'Security code' }).fill('123');
+
+  checkpoint = 'fill billing address';
+  await form.getByRole('textbox', { name: 'Full name' }).fill('Fleet Sandbox test');
+  await form.getByRole('combobox', { name: 'Country or region' }).selectOption('GB');
+  const manualAddress = form.getByText(/enter address manually/i);
   if (await manualAddress.isVisible()) await manualAddress.click();
-  await page.locator('[name="billingAddressLine1"]').fill('1 Test Street');
-  await page.locator('[name="billingLocality"]').fill('London');
-  await page.locator('[name="billingPostalCode"]').fill('SW1A 1AA');
-  await page.getByRole('button', { name: /subscribe|pay/i }).click();
+  await form.getByRole('combobox', { name: 'Address', exact: true }).fill('1 Test Street');
+  await form.getByPlaceholder('Town or city').fill('London');
+  await form.getByPlaceholder(/^(postal code|postcode)$/i).fill('SW1A 1AA');
+
+  checkpoint = 'submit Stripe test card';
+  await form.getByRole('button', { name: 'Pay and subscribe', exact: true }).click();
+  return form;
 }
 
 async function verifyReplay(company, sessionId) {
@@ -191,6 +203,7 @@ try {
     try {
       await page.goto(paid.url.href);
       await fillCard(page, '4242424242424242');
+      checkpoint = 'wait for success return to QA';
       await page.waitForURL(url => url.origin === origin
         && url.searchParams.get('billing') === 'success'
         && url.searchParams.get('fleet') === company
@@ -198,6 +211,7 @@ try {
     } finally {
       await page.close();
     }
+    checkpoint = 'verify webhook and paid invoice';
     const row = await eventually(() => subscription(company), entry => entry.status === 'active');
     const session = await stripe(`checkout/sessions/${paid.session.id}`);
     assert.equal(session.payment_status, 'paid');
@@ -227,11 +241,11 @@ try {
     const page = await browser.newPage({ locale: 'en-GB' });
     try {
       await page.goto(declined.url.href);
-      await fillCard(page, '4000000000000002');
-      await page.getByText(/card was declined|card has been declined/i).first().waitFor({ timeout: 45_000 });
-      await page.locator('a').filter({ visible: true }).and(
-        page.locator(`a[href="${declined.session.cancel_url}"]`),
-      ).click();
+      const form = await fillCard(page, '4000000000000002');
+      checkpoint = 'confirm card decline';
+      await form.getByText(/card was declined|card has been declined/i).first().waitFor({ timeout: 45_000 });
+      checkpoint = 'return from cancelled Checkout';
+      await page.getByRole('link', { name: /back to flotaryx fleet qa/i }).click();
       await page.waitForURL(url => url.origin === origin
         && url.searchParams.get('billing') === 'cancel'
         && url.searchParams.get('fleet') === declinedCompany);
