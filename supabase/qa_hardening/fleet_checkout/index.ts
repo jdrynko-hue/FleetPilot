@@ -424,4 +424,3 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return reply({ error: "Unable to prepare subscription checkout" }, 503);
   }
 });
-
