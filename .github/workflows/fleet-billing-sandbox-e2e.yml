@@ -1,0 +1,45 @@
+name: Fleet billing end-to-end (QA Sandbox only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type RUN-FLEET-SANDBOX-QA to create synthetic QA records and pay with a Stripe test card
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fleet-billing-hosted-sandbox-qa
+  cancel-in-progress: false
+
+jobs:
+  fleet-billing-qa:
+    if: inputs.confirm == 'RUN-FLEET-SANDBOX-QA'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: fleet-billing-sandbox-qa
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-package-lock --ignore-scripts playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Run the synthetic Fleet purchase
+        env:
+          FLEET_QA_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.FLEET_QA_SUPABASE_PUBLISHABLE_KEY }}
+          FLEET_QA_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.FLEET_QA_SUPABASE_SERVICE_ROLE_KEY }}
+          FLEET_QA_STRIPE_SECRET_KEY: ${{ secrets.FLEET_QA_STRIPE_SECRET_KEY }}
+          FLEET_QA_STRIPE_WEBHOOK_SECRET: ${{ secrets.FLEET_QA_STRIPE_WEBHOOK_SECRET }}
+          FLEET_QA_STRIPE_ACCOUNT_ID: ${{ vars.FLEET_QA_STRIPE_ACCOUNT_ID }}
+        run: node tests/billing_sandbox_e2e.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fleet-billing-qa-result
+          path: fleet-billing-qa-result.json
+          if-no-files-found: warn
+          retention-days: 7
