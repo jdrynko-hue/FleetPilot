@@ -27,6 +27,20 @@ class SqlSecurityAuditTests(unittest.TestCase):
         codes = {f[1] for f in audit.audit({'x.sql': sql})}
         self.assertEqual(codes, {'policy-always-true', 'grant-to-anon-public'})
 
+    def test_detects_rls_without_policy_or_documented_rpc_access(self):
+        sql = 'create table public.records(id int); alter table public.records enable row level security;'
+        self.assertEqual([f[1] for f in audit.audit({'x.sql': sql})], ['rls-no-policy'])
+
+    def test_detects_storage_policy_without_private_bucket_or_role(self):
+        sql = "create policy photos on storage.objects for select using (bucket_id='photos');"
+        self.assertIn('storage-policy-scope', {f[1] for f in audit.audit({'x.sql': sql})})
+
+    def test_detects_default_anon_execution_on_invoker_reading_pii(self):
+        sql = 'create function public.emails() returns text language sql as $$ select email from auth.users $$;'
+        self.assertEqual([f[1] for f in audit.audit({'x.sql': sql})], ['invoker-anon-pii'])
+        sql += 'revoke execute on function public.emails() from public, anon;'
+        self.assertEqual(audit.audit({'x.sql': sql}), [])
+
     def test_clean_definer_function_passes(self):
         sql = ("create function public.ok() returns int language sql security definer set search_path='' as $$ select 1 $$;"
                "revoke all on function public.ok() from public;")

@@ -12,6 +12,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SQL_DIRS = ('migrations', 'qa_hardening', 'garage_release', 'garage_staging')
 FLAGS = re.IGNORECASE | re.DOTALL
+POLICY = re.compile(r'create\s+policy\s+"?([^"\s]+)"?\s+on\s+([\w.]+)(.*?);', FLAGS)
+CLIENT_ROLES = re.compile(r'\b(?:anon|public)\b', re.I)
+PII_TABLES = r'(?:auth\.users|(?:public\.)?(?:drivers|company_invites|garage_invites|garage_booking_profiles|garage_booking_requests))'
+PII_READ = re.compile(r'\b(?:from|join)\s+' + PII_TABLES + r'\b', re.I)
 
 # Reviewed, intentional exceptions: (finding code, text that must appear in the message) -> reason.
 ACCEPTED = {
@@ -25,6 +29,26 @@ ACCEPTED = {
         'Read-only pricing catalogue; RLS limits API roles to current entries.',
     ('policy-for-anon', 'read_current_billing_prices'):
         'Read-only access to current prices; contains product metadata only.',
+}
+
+
+# RLS without a policy is intentional for tables that expose only reviewed RPCs.
+RPC_ONLY_TABLES = {
+    'company_invites': 'Fleet membership invitation routines',
+    'flotaryx_stripe_processed_events': 'Service-role webhook ledger',
+    'flotaryx_test_checkout_reservations': 'Scoped atomic Checkout routines',
+    'garage_invites': 'Garage staff invitation routines',
+    'garage_fleet_requests': 'Tenant-scoped RepairBridge routines',
+    'garage_fleet_approvals': 'Tenant-scoped RepairBridge routines',
+    'garage_fleet_connections': 'Tenant-scoped RepairBridge routines',
+    'garage_fleet_events': 'Tenant-scoped RepairBridge audit routines',
+    'garage_booking_requests': 'Booking routines enforce customer and workshop scope',
+    'garage_booking_profiles': 'Booking routines expose only scoped profile data',
+    'garage_booking_events': 'Booking routines expose only scoped history',
+    'garage_booking_resources': 'Workshop resource calendar routines',
+    'garage_booking_notifications': 'Workshop notification routines',
+    'garage_booking_open_hours': 'Workshop opening-hours routines',
+    'garage_booking_resource_audit': 'Workshop resource audit routines',
 }
 
 
@@ -51,12 +75,27 @@ def audit(files):
     acl_text = '\n'.join(t for t in files.values() if re.search(r'\brevoke\b', t, re.I))
 
     fn = re.compile(r'create\s+(?:or\s+replace\s+)?function\s+(?:public\.)?(\w+)\s*\((.*?)\)(.*?)\bas\s+\$(\w*)\$', FLAGS)
+    policies = list(POLICY.finditer(everything))
     for path, text in files.items():
         for m in fn.finditer(text):
             name, header = m.group(1), m.group(3)
-            if not re.search(r'security\s+definer', header, re.I):
-                continue
             where = f'{path}:{line_of(text, m.start())}'
+            if not re.search(r'security\s+definer', header, re.I):
+                end = text.find(f'${m.group(4)}$', m.end())
+                if end != -1 and PII_READ.search(text[m.end():end]):
+                    revokes = re.findall(
+                        rf'\brevoke [^;]+ on function (?:public\.)?{re.escape(name)}\s*\([^;]+? from ([^;]+);',
+                        everything, FLAGS,
+                    )
+                    grants = re.findall(
+                        rf'\bgrant [^;]+ on function (?:public\.)?{re.escape(name)}\s*\([^;]+? to ([^;]+);',
+                        everything, FLAGS,
+                    )
+                    if not any(re.search(r'\bpublic\b', roles, re.I) for roles in revokes) or any(
+                        CLIENT_ROLES.search(roles) for roles in grants
+                    ):
+                        findings.append(('medium', 'invoker-anon-pii', f'{name}() can run as anon and reads personal-data tables', where))
+                continue
             if not re.search(r'set\s+search_path', header, re.I):
                 findings.append(('high', 'definer-no-search-path', f'{name}() is SECURITY DEFINER without SET search_path', where))
             if not re.search(r'\b' + re.escape(name) + r'\b', acl_text):
@@ -71,17 +110,41 @@ def audit(files):
             if schema not in (None, 'public'):
                 continue
             rls = re.search(r'alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?(?:public\.)?' + re.escape(name) + r'\s+enable\s+row\s+level\s+security', everything, re.I)
+            where = f'{path}:{line_of(text, m.start())}'
             if not rls:
-                findings.append(('high', 'table-no-rls', f'table {name} has no ENABLE ROW LEVEL SECURITY in any SQL file', f'{path}:{line_of(text, m.start())}'))
+                findings.append(('high', 'table-no-rls', f'table {name} has no ENABLE ROW LEVEL SECURITY in any SQL file', where))
+            elif not any(p.group(2).lower() in (name.lower(), f'public.{name.lower()}') for p in policies):
+                denied_roles = re.compile(
+                    rf'\brevoke\s+all\s+on\s+(?:table\s+)?[^;]*\b{re.escape(name)}\b[^;]*?\bfrom\s+([^;]+);',
+                    FLAGS,
+                )
+                has_direct_revoke = any(
+                    {'public', 'anon', 'authenticated'} <= set(re.findall(r'\w+', roles.lower()))
+                    for roles in denied_roles.findall(everything)
+                )
+                if name not in RPC_ONLY_TABLES or not has_direct_revoke:
+                    findings.append(('medium', 'rls-no-policy', f'table {name} has RLS and no client policy', where))
 
     for path, text in files.items():
-        for m in re.finditer(r'create\s+policy\s+"?([^"\s]+)"?\s+on\s+([\w.]+)(.*?);', text, FLAGS):
+        for m in POLICY.finditer(text):
             body = m.group(3)
             where = f'{path}:{line_of(text, m.start())}'
             if re.search(r'(using|with\s+check)\s*\(\s*true\s*\)', body, re.I):
                 findings.append(('high', 'policy-always-true', f'policy {m.group(1)} on {m.group(2)} allows everything (true)', where))
             if re.search(r'\bto\s+(?:[\w,\s]*\b)?(anon|public)\b', body, re.I):
                 findings.append(('medium', 'policy-for-anon', f'policy {m.group(1)} on {m.group(2)} applies to anon/public', where))
+            if m.group(2).lower() == 'storage.objects':
+                role = re.search(r'\bto\s+([\w, ]+)', body, re.I)
+                role_names = set(re.findall(r'\w+', role.group(1).lower())) if role else set()
+                restricted = bool(role_names) and role_names <= {'authenticated', 'service_role'}
+                bucket = re.search(r"\bbucket_id\s*=\s*'([^']+)'", body, re.I)
+                private_bucket = bucket and re.search(
+                    r"insert\s+into\s+storage\.buckets\s*\(\s*id\s*,\s*name\s*,\s*public\b[^)]*\)\s*values\s*\(\s*'"
+                    + re.escape(bucket.group(1)) + r"'\s*,\s*'[^']+'\s*,\s*false\b",
+                    everything, FLAGS,
+                )
+                if not restricted or not private_bucket:
+                    findings.append(('high', 'storage-policy-scope', f'policy {m.group(1)} must name a private bucket and authenticated roles', where))
         for m in re.finditer(r'grant\s+([^;]*?)\s+to\s+([^;]*);', text, FLAGS):
             roles = m.group(2).lower()
             if re.search(r'\b(anon|public)\b', roles):
