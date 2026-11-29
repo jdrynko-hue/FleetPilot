@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+const replacementAttempt = 'd795d298-f377-428e-8313-370f2dcc83b7';
 const companyId = '8f44275b-963c-4d1f-a648-824e84ddb4d8';
 let handler;
 let scenario;
 let postedForm;
 let requestedPaths;
+let released;
 globalThis.Deno = {
   serve: (callback) => { handler = callback; },
   env: { get: (key) => ({
@@ -38,23 +40,42 @@ globalThis.fetch = async (url, init = {}) => {
   }
   if (path === '/rest/v1/vehicles') return json([]);
   if (path === '/rest/v1/rpc/flotaryx_reserve_test_checkout') return json({
-    state: scenario.ready ? 'ready' : 'reserved',
-    attempt_id: companyId,
+    state: released ? (scenario.restartState ?? 'reserved') : scenario.busy ? 'busy' : scenario.ready ? 'ready' : 'reserved',
+    attempt_id: released ? replacementAttempt : companyId,
     session_expires_at: new Date(Date.now() + 35 * 60 * 1000).toISOString(),
     checkout_url: checkoutUrl(),
   });
+  if (path === '/rest/v1/flotaryx_test_checkout_reservations') {
+    assert.equal(init.headers.Authorization, 'Bearer mock_service');
+    assert.equal(parsed.searchParams.get('company_id'), 'eq.' + companyId);
+    return json([{
+      attempt_id: companyId, initiated_by: companyId,
+      stripe_session_id: 'cs_test_mock', checkout_url: checkoutUrl(),
+      ...scenario.previousReservation,
+    }]);
+  }
   if (path === '/v1/checkout/sessions/cs_test_mock') return json({
-    livemode: false, status: 'open', client_reference_id: companyId,
+    id: 'cs_test_mock', livemode: false, status: 'open', mode: 'subscription',
+    payment_status: 'unpaid', subscription: null, client_reference_id: companyId,
     adaptive_pricing: { enabled: scenario.adaptive ?? false },
-    metadata: { vat_registered: String(scenario.storedVat ?? false) },
+    metadata: { company_id: companyId, user_id: companyId, vat_registered: String(scenario.storedVat ?? false) },
     tax_id_collection: scenario.reusedTaxCollection,
-  });
+    ...scenario.previousSession,
+  }, scenario.lookupStatus ?? 200);
+  if (path === '/rest/v1/rpc/flotaryx_release_expired_test_checkout') {
+    assert.equal(init.headers.Authorization, 'Bearer mock_service');
+    assert.deepEqual(JSON.parse(init.body), {
+      _company_id: companyId, _attempt_id: companyId, _session_id: 'cs_test_mock', _actor_id: companyId,
+    });
+    released = scenario.releaseResult ?? true;
+    return json(released);
+  }
   if (path === '/v1/checkout/sessions') {
     postedForm = new URLSearchParams(init.body);
-    assert.equal(init.headers['Idempotency-Key'], 'flotaryx:sandbox:checkout-v2:' + companyId);
+    assert.equal(init.headers['Idempotency-Key'], 'flotaryx:sandbox:checkout-v2:' + (released ? replacementAttempt : companyId));
     return json({
-      id: 'cs_test_mock',
-      url: checkoutUrl(),
+      id: released ? 'cs_test_replacement' : 'cs_test_mock',
+      url: released ? 'https://checkout.stripe.com/c/pay/cs_test_replacement' : checkoutUrl(),
       tax_id_collection: Object.hasOwn(scenario, 'createdTaxCollection')
         ? scenario.createdTaxCollection
         : postedForm.get('tax_id_collection[enabled]') === 'true' ? { enabled: true } : undefined,
@@ -68,6 +89,7 @@ await import('../supabase/functions/flotaryx-create-checkout/index.ts');
 async function checkout(input = {}, options = {}) {
   scenario = { currency: 'gbp', ...options };
   postedForm = null;
+  released = false;
   requestedPaths = [];
   const response = await handler(new Request('https://qa.supabase.test/checkout', {
     method: 'POST',
@@ -168,4 +190,39 @@ test('does not return a Stripe URL with a mismatched session or host', async () 
 test('sandbox refuses a live Stripe key', async () => {
   assert.equal((await checkout({}, { liveKey: true })).response.status, 503);
   assert.equal(postedForm, null);
+});
+
+
+test('confirmed Stripe expiration starts a new Sandbox Checkout from a ready or busy reservation', async () => {
+  for (const state of ['ready', 'busy']) {
+    const { response, body } = await checkout({}, { [state]: true, previousSession: { status: 'expired' } });
+    assert.equal(response.status, 200);
+    assert.equal(body.url, 'https://checkout.stripe.com/c/pay/cs_test_replacement');
+    assert.equal(requestedPaths.filter(path => path === '/v1/checkout/sessions/cs_test_mock').length, 1);
+    assert.equal(requestedPaths.filter(path => path.endsWith('/flotaryx_release_expired_test_checkout')).length, 1);
+  }
+});
+
+test('unpaid expiration must match the exact finalized Sandbox subscription session', async () => {
+  for (const override of [
+    { status: 'open' }, { payment_status: 'paid' }, { subscription: 'sub_old' },
+    { livemode: true }, { mode: 'payment' }, { id: 'cs_test_other' },
+    { client_reference_id: replacementAttempt }, { metadata: { company_id: companyId, user_id: replacementAttempt } },
+  ]) {
+    const { response } = await checkout({}, { busy: true, previousSession: { status: 'expired', ...override } });
+    assert.equal(response.status, 409);
+    assert.equal(postedForm, null);
+    assert.equal(requestedPaths.some(path => path.endsWith('/flotaryx_release_expired_test_checkout')), false);
+  }
+  assert.equal((await checkout({}, { busy: true, previousReservation: { checkout_url: null } })).response.status, 409);
+  assert.equal(requestedPaths.includes('/v1/checkout/sessions/cs_test_mock'), false);
+});
+
+test('an unavailable Stripe lookup or stale release never creates a new Checkout', async () => {
+  const previousSession = { status: 'expired' };
+  for (const [override, status] of [[{ lookupStatus: 503 }, 502], [{ releaseResult: false }, 409], [{ restartState: 'busy' }, 409]]) {
+    const { response } = await checkout({}, { busy: true, previousSession, ...override });
+    assert.equal(response.status, status);
+    assert.equal(postedForm, null);
+  }
 });
