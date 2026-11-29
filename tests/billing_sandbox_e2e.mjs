@@ -13,8 +13,8 @@ const report = [];
 
 async function step(name, expected, run) {
   try {
-    await run();
-    report.push({ step: name, expected, observed: expected, result: 'PASS' });
+    const evidence = await run();
+    report.push({ step: name, expected, result: 'PASS', evidence });
   } catch (error) {
     report.push({ step: name, expected, observed: error.name, result: 'FAIL' });
     throw error;
@@ -93,6 +93,15 @@ async function subscription(company) {
   return rows[0];
 }
 
+async function hasFleetAccess(token, company) {
+  const rows = await supabase('/rest/v1/rpc/get_company_entitlements', {
+    method: 'POST', token, key: publicKey, body: { _company_id: company },
+  });
+  assert.equal(rows.length, 1);
+  assert.equal(typeof rows[0].is_access_active, 'boolean');
+  return rows[0].is_access_active;
+}
+
 async function expireTrial(company) {
   await supabase(`/rest/v1/company_subscriptions?company_id=eq.${company}&billing_provider=eq.manual&status=eq.trialing`, {
     method: 'PATCH', body: { trial_ends_at: new Date(Date.now() - 60_000).toISOString() }, expected: 204,
@@ -154,6 +163,7 @@ async function verifyReplay(company, sessionId) {
   for (const key of ['status', 'stripe_subscription_id', 'current_period_start', 'current_period_end']) {
     assert.equal(current[key], subscriptionBefore[key]);
   }
+  return { event: event.id, ledgerRows: 1, status: current.status };
 }
 
 let browser;
@@ -162,6 +172,7 @@ try {
     assert.ok(publicKey && serviceKey && stripeKey?.startsWith('sk_test_') && signingSecret?.startsWith('whsec_'));
     const account = await stripe('account');
     assert.equal(account.id, process.env.FLEET_QA_STRIPE_ACCOUNT_ID);
+    return { project, stripeAccount: account.id };
   });
   const token = await createOwner();
   const company = await createCompany(token);
@@ -170,6 +181,7 @@ try {
     assert.equal(row.status, 'trialing');
     assert.equal(Date.parse(row.trial_ends_at) - Date.parse(row.trial_started_at), 7 * 86400_000);
     assert.equal((await checkout(token, company, 409)).code, 'fleet_trial_active');
+    return { trialDays: 7, checkoutStatus: 409 };
   });
   await expireTrial(company);
   browser = await chromium.launch();
@@ -198,11 +210,14 @@ try {
     assert.equal(invoice.livemode, false);
     assert.equal(invoice.status, 'paid');
     assert.ok(invoice.amount_paid > 0);
+    assert.equal(await hasFleetAccess(token, company), true);
+    return { invoice: invoice.id, currency: invoice.currency, amountPaidMinor: invoice.amount_paid, access: true };
   });
   await step('Duplicate delivery', 'Original signed Sandbox event created no additional ledger row or access change',
     () => verifyReplay(company, paid.session.id));
   await step('Second purchase', 'An active subscription rejects another Checkout with HTTP 409', async () => {
     await checkout(token, company, 409);
+    return { checkoutStatus: 409 };
   });
 
   const declinedCompany = await createCompany(token);
@@ -224,6 +239,7 @@ try {
       await page.close();
     }
     assert.equal((await subscription(declinedCompany)).billing_provider, 'manual');
+    assert.equal(await hasFleetAccess(token, declinedCompany), false);
     const expired = await stripe(`checkout/sessions/${declined.session.id}/expire`, { method: 'POST' });
     assert.equal(expired.status, 'expired');
     await supabase(`/rest/v1/flotaryx_test_checkout_reservations?company_id=eq.${declinedCompany}&stripe_session_id=eq.${declined.session.id}`, {
@@ -232,6 +248,7 @@ try {
     const restarted = await sessionFromCheckout(await checkout(token, declinedCompany), declinedCompany);
     assert.notEqual(restarted.session.id, declined.session.id);
     await stripe(`checkout/sessions/${restarted.session.id}/expire`, { method: 'POST' });
+    return { originalSession: expired.status, newSessionConfirmed: true, access: false };
   });
 } catch (error) {
   console.error('Fleet Sandbox QA failed:', error.name);
