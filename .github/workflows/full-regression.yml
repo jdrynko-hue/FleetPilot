@@ -9,6 +9,12 @@ on:
       - 'pubspec.lock'
       - 'web/app/index.html'
       - 'supabase/functions/**'
+      - 'supabase/migrations/**'
+      - 'supabase/qa_hardening/**'
+      - 'supabase/garage_staging/**'
+      - 'supabase/garage_release/**'
+      - 'tools/sql_security_audit.py'
+      - 'web/legal/**'
       - 'tests/**'
       - 'tools/qa_artifact_integrity.py'
       - 'tools/verify_flutter_toolchain.py'
@@ -24,6 +30,12 @@ on:
       - 'pubspec.lock'
       - 'web/app/index.html'
       - 'supabase/functions/**'
+      - 'supabase/migrations/**'
+      - 'supabase/qa_hardening/**'
+      - 'supabase/garage_staging/**'
+      - 'supabase/garage_release/**'
+      - 'tools/sql_security_audit.py'
+      - 'web/legal/**'
       - 'tests/**'
       - 'tools/qa_artifact_integrity.py'
       - 'tools/verify_flutter_toolchain.py'
@@ -49,6 +61,9 @@ jobs:
         run: |
           python3 -B tests/qa_artifact_integrity_test.py -v
           python3 -B tests/flutter_toolchain_test.py -v
+          python3 -B tests/trial_policy_test.py -v
+          python3 -B tests/sql_security_audit_test.py -v
+          python3 -B tests/translation_parity_test.py -v
 
   sandbox-backend:
     runs-on: ubuntu-latest
@@ -59,7 +74,7 @@ jobs:
         with:
           node-version: '24'
       - name: Test current Sandbox backend sources without external services
-        run: node --experimental-strip-types --test tests/checkout.test.mjs tests/billing-manage.test.mjs tests/webhook.test.mjs tests/landing_language_handoff.test.mjs
+        run: node --experimental-strip-types --test tests/checkout.test.mjs tests/billing-manage.test.mjs tests/webhook.test.mjs tests/app_origin.test.mjs tests/landing_language_handoff.test.mjs
 
   flutter:
     needs: qa-artifact-integrity
