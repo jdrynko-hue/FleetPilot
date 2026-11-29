@@ -76,6 +76,50 @@ jobs:
       - name: Test current Sandbox backend sources without external services
         run: node --experimental-strip-types --test tests/checkout.test.mjs tests/billing-manage.test.mjs tests/webhook.test.mjs tests/app_origin.test.mjs tests/landing_language_handoff.test.mjs
 
+  fleet-billing-schema:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.120.0
+      - name: Rebuild the Fleet billing schema on disposable Supabase
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$GITHUB_WORKSPACE/supabase/migrations"
+          order="$GITHUB_WORKSPACE/tests/fleet_billing_schema_order.txt"
+          diff -u <(find "$root" -maxdepth 1 -name '*.sql' -printf '%f\n' | sort) <(sort "$order")
+          work="$RUNNER_TEMP/flotaryx-fleet-billing-schema"
+          mkdir -p "$work"
+          cd "$work"
+          supabase init --yes
+          mkdir -p supabase/migrations
+          # Legacy filenames share date prefixes. Give each local copy a unique
+          # version while preserving hosted rollout order. Never link this stack.
+          seq=0
+          while IFS= read -r migration; do
+            seq=$((seq + 1))
+            printf -v version '2026112900%04d' "$seq"
+            cp "$root/$migration" "supabase/migrations/${version}_$migration"
+          done < "$order"
+          supabase start -x studio,analytics,imgproxy
+          container=supabase_db_flotaryx-fleet-billing-schema
+          docker exec "$container" psql -X -U postgres -v ON_ERROR_STOP=1 -c \
+            "INSERT INTO auth.users(id) VALUES ('10000000-0000-4000-8000-000000000001')"
+          docker exec -i "$container" psql -X -U postgres -v ON_ERROR_STOP=1 \
+            < "$GITHUB_WORKSPACE/tests/fleet_billing_schema_verify.sql"
+      - name: Remove the disposable stack
+        if: always()
+        working-directory: ${{ runner.temp }}
+        run: |
+          work="$RUNNER_TEMP/flotaryx-fleet-billing-schema"
+          if [ -f "$work/supabase/config.toml" ]; then
+            cd "$work"
+            supabase stop --no-backup
+          fi
+
   flutter:
     needs: qa-artifact-integrity
     runs-on: ubuntu-latest

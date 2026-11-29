@@ -21,6 +21,10 @@ ACCEPTED = {
         'Public plan catalogue shown on the pricing page.',
     ('policy-for-anon', 'saas_plans_select'):
         'Same public plan catalogue (read-only policy).',
+    ('grant-to-anon-public', 'TABLE public.flotaryx_billing_prices'):
+        'Read-only pricing catalogue; RLS limits API roles to current entries.',
+    ('policy-for-anon', 'read_current_billing_prices'):
+        'Read-only access to current prices; contains product metadata only.',
 }
 
 
