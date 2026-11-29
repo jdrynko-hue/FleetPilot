@@ -4,9 +4,16 @@
 // anything else is ignored and the production origin is used.
 const defaultOrigin = 'https://flotaryx.com';
 const configuredOrigin = Deno.env.get('FLOTARYX_APP_ORIGIN') ?? '';
-const allowedOrigin = /^https:\/\/[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d{1,5})?$/.test(configuredOrigin)
-  ? configuredOrigin
-  : defaultOrigin;
+function appOrigin(value: string): string {
+  try {
+    const url = new URL(value);
+    if (url.protocol === "https:" && url.origin === value) return value;
+  } catch {
+    // Malformed values leave the default origin in effect.
+  }
+  return defaultOrigin;
+}
+const allowedOrigin = appOrigin(configuredOrigin);
 const cors = {
   'Access-Control-Allow-Origin': allowedOrigin,
   'Access-Control-Allow-Headers': 'authorization, apikey, x-client-info, content-type',

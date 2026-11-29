@@ -51,7 +51,7 @@ for (const fn of FUNCTIONS) {
 
   test(`${fn}: invalid overrides are ignored`, async () => {
     for (const bad of ['http://qa.example.com', 'https://qa.example.com/', 'https://qa.example.com/path',
-      'https://', 'javascript:alert(1)', 'https://qa example.com', 'https://evil.com?x=1', '*', 'qa.example.com']) {
+      'https://', 'https://qa.example.com:99999', 'https://user@qa.example.com', 'javascript:alert(1)', 'https://qa example.com', 'https://evil.com?x=1', '*', 'qa.example.com']) {
       const handler = await load(fn, bad);
       assert.notEqual((await call(handler, 'https://flotaryx.com')).status, 403, bad);
       assert.equal((await call(handler, bad)).status, 403, bad);
