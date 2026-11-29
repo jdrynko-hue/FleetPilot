@@ -162,8 +162,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
     // Reserve a single checkout per fleet atomically in Postgres, even when
     // different devices request different plans concurrently.
-    const reservedResponse = await fetch(
-      supabaseUrl + "/rest/v1/rpc/flotaryx_reserve_test_checkout", {
+    async function reserveCheckout(): Promise<Record<string, unknown> | null> {
+      const response = await fetch(supabaseUrl + "/rest/v1/rpc/flotaryx_reserve_test_checkout", {
         method: "POST",
         headers: { ...authHeaders, "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -172,21 +172,70 @@ Deno.serve(async (req: Request): Promise<Response> => {
           _billing_interval: String(interval),
           _vehicle_count: count,
         }),
-      },
-    );
-    if (!reservedResponse.ok) {
-      console.error("Checkout reservation failed", reservedResponse.status);
-      return reply({ error: "Checkout cannot be reserved for this fleet" }, 409);
+      });
+      if (!response.ok) {
+        console.error("Checkout reservation failed", response.status);
+        return null;
+      }
+      return await response.json();
     }
-    const reservation = await reservedResponse.json();
-    if (!reservation || !["reserved", "ready", "busy"].includes(reservation.state)) {
+
+    async function stripeSession(sessionId: string) {
+      return await fetch("https://api.stripe.com/v1/checkout/sessions/" + encodeURIComponent(sessionId), {
+        headers: { Authorization: "Bearer " + stripeKey },
+      });
+    }
+
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const serviceHeaders = { apikey: serviceKey || "", Authorization: "Bearer " + serviceKey };
+    async function releaseExpiredCheckout(readySession?: Record<string, unknown>) {
+      if (!serviceKey) return "unavailable";
+      const url = new URL(supabaseUrl + "/rest/v1/flotaryx_test_checkout_reservations");
+      url.searchParams.set("company_id", "eq." + companyId);
+      url.searchParams.set("select", "attempt_id,stripe_session_id,initiated_by,checkout_url");
+      const response = await fetch(url.toString(), { headers: serviceHeaders });
+      if (!response.ok) return "unavailable";
+      const rows = await response.json();
+      if (!Array.isArray(rows) || rows.length !== 1) return "retained";
+      const previous = rows[0];
+      const sessionId = previous.stripe_session_id;
+      if (typeof previous.attempt_id !== "string" || !uuidPattern.test(previous.attempt_id)
+          || typeof previous.initiated_by !== "string" || !uuidPattern.test(previous.initiated_by)
+          || typeof previous.checkout_url !== "string" || typeof sessionId !== "string"
+          || checkoutSessionId(previous.checkout_url) !== sessionId) return "retained";
+
+      let session = readySession;
+      if (!session) {
+        const lookup = await stripeSession(sessionId);
+        if (!lookup.ok) return "unavailable";
+        session = await lookup.json();
+      }
+      const metadata = session?.metadata as Record<string, unknown> | undefined;
+      if (session?.id !== sessionId || session.livemode !== false || session.mode !== "subscription"
+          || session.status !== "expired" || session.payment_status !== "unpaid"
+          || session.subscription !== null || session.client_reference_id !== companyId
+          || metadata?.company_id !== companyId || metadata?.user_id !== previous.initiated_by) return "retained";
+
+      const release = await fetch(supabaseUrl + "/rest/v1/rpc/flotaryx_release_expired_test_checkout", {
+        method: "POST",
+        headers: { ...serviceHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          _company_id: companyId,
+          _attempt_id: previous.attempt_id,
+          _session_id: sessionId,
+          _actor_id: user.id,
+        }),
+      });
+      if (!release.ok) return "unavailable";
+      return (await release.json()) === true ? "released" : "retained";
+    }
+
+    let reservation = await reserveCheckout();
+    if (!reservation) return reply({ error: "Checkout cannot be reserved for this fleet" }, 409);
+    if (!["reserved", "ready", "busy"].includes(String(reservation.state))) {
       return reply({ error: "Invalid checkout reservation response" }, 503);
     }
-    if (reservation.state === "busy") {
-      return reply({
-        error: "Another checkout is already in progress for this fleet. Complete or wait for it to expire.",
-      }, 409);
-    }
+    let expiredSession: Record<string, unknown> | undefined;
     if (reservation.state === "ready") {
       const checkoutUrl = String(reservation.checkout_url || "");
       const verifiedUrl = new URL(checkoutUrl);
@@ -199,20 +248,34 @@ Deno.serve(async (req: Request): Promise<Response> => {
       if (!sessionId) {
         return reply({ error: "The previous checkout must expire before preparing a new one" }, 409);
       }
-      const sessionResponse = await fetch(
-        "https://api.stripe.com/v1/checkout/sessions/" + encodeURIComponent(sessionId),
-        { headers: { Authorization: "Bearer " + stripeKey } },
-      );
+      const sessionResponse = await stripeSession(sessionId);
       if (!sessionResponse.ok) return reply({ error: "Cannot verify the previous checkout" }, 502);
       const session = await sessionResponse.json();
-      if (session.livemode !== false || session.status !== "open"
-          || session.client_reference_id !== companyId
-          || session.adaptive_pricing?.enabled !== false
-          || (session.tax_id_collection?.enabled ?? false) !== vatRegistered
-          || session.metadata?.vat_registered !== String(vatRegistered)) {
-        return reply({ error: "A previous checkout has different billing details. Complete it or wait for it to expire before changing VAT registration." }, 409);
+      if (session.status === "expired") {
+        expiredSession = session;
+      } else {
+        if (session.livemode !== false || session.status !== "open"
+            || session.client_reference_id !== companyId
+            || session.adaptive_pricing?.enabled !== false
+            || (session.tax_id_collection?.enabled ?? false) !== vatRegistered
+            || session.metadata?.vat_registered !== String(vatRegistered)) {
+          return reply({ error: "A previous checkout has different billing details. Complete it or wait for it to expire before changing VAT registration." }, 409);
+        }
+        return reply({ url: checkoutUrl, mode: "test", reused: true });
       }
-      return reply({ url: checkoutUrl, mode: "test", reused: true });
+    }
+    if (reservation.state === "busy" || expiredSession) {
+      const release = await releaseExpiredCheckout(expiredSession);
+      if (release === "unavailable") {
+        return reply({ error: "Cannot verify or reconcile the previous checkout. Try again later." }, 502);
+      }
+      const restarted = release === "released" ? await reserveCheckout() : null;
+      if (restarted?.state !== "reserved") {
+        return reply({
+          error: "Another checkout is already in progress for this fleet. Complete or wait for it to expire.",
+        }, 409);
+      }
+      reservation = restarted;
     }
     const attemptId = reservation.attempt_id;
     const sessionExpiry = Date.parse(String(reservation.session_expires_at || ""));
@@ -276,7 +339,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
     // Store the Stripe session before returning it to the user. If this fails,
     // a retry uses the same attempt key and can recover without another charge.
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!serviceKey) return reply({ error: "Checkout finalization is unavailable" }, 503);
     const saved = await fetch(
       supabaseUrl + "/rest/v1/rpc/flotaryx_finalize_test_checkout", {
