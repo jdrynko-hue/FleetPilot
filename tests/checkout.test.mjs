@@ -5,6 +5,7 @@ const companyId = '8f44275b-963c-4d1f-a648-824e84ddb4d8';
 let handler;
 let scenario;
 let postedForm;
+let requestedPaths;
 globalThis.Deno = {
   serve: (callback) => { handler = callback; },
   env: { get: (key) => ({
@@ -19,10 +20,18 @@ const checkoutUrl = () => scenario.checkoutUrl ?? 'https://checkout.stripe.com/c
 globalThis.fetch = async (url, init = {}) => {
   const parsed = new URL(String(url));
   const path = parsed.pathname;
+  requestedPaths.push(path);
   if (path === '/auth/v1/user') return json({ id: companyId, email: 'qa@example.com' });
   if (path === '/rest/v1/company_members') return json([{ role: 'owner' }]);
   if (path === '/rest/v1/companies') return json([{ country: scenario.country ?? 'GB', currency: 'GBP' }]);
-  if (path === '/rest/v1/company_subscriptions') return json([{ status: 'trialing', billing_provider: 'internal' }]);
+  if (path === '/rest/v1/company_subscriptions') {
+    assert.ok(parsed.searchParams.get('select').split(',').includes('trial_ends_at'));
+    return json([{
+      status: 'trialing', billing_provider: 'manual',
+      trial_ends_at: '2026-01-01T00:00:00Z',
+      ...scenario.subscription,
+    }]);
+  }
   if (path === '/rest/v1/flotaryx_billing_prices') {
     assert.equal(parsed.searchParams.get('currency'), 'eq.' + scenario.currency);
     return json([{ stripe_price_id: 'price_mock', included_vehicles: 10, max_vehicles: 25, base_amount_minor: 5900, extra_vehicle_amount_minor: 500 }]);
@@ -59,6 +68,7 @@ await import('../supabase/functions/flotaryx-create-checkout/index.ts');
 async function checkout(input = {}, options = {}) {
   scenario = { currency: 'gbp', ...options };
   postedForm = null;
+  requestedPaths = [];
   const response = await handler(new Request('https://qa.supabase.test/checkout', {
     method: 'POST',
     headers: { Authorization: 'Bearer mock_jwt', Origin: 'https://flotaryx.com', 'Content-Type': 'application/json' },
@@ -66,6 +76,23 @@ async function checkout(input = {}, options = {}) {
   }));
   return { response, body: await response.json() };
 }
+
+test('active and unverified manual trials stop before reserving or reusing Checkout', async () => {
+  const future = new Date(Date.now() + 60_000).toISOString();
+  for (const [trialEnd, expectedCode] of [
+    [future, 'fleet_trial_active'],
+    [null, 'fleet_trial_unverified'],
+    ['invalid', 'fleet_trial_unverified'],
+  ]) {
+    const { response, body } = await checkout({}, {
+      ready: true, subscription: { trial_ends_at: trialEnd },
+    });
+    assert.equal(response.status, 409);
+    assert.equal(body.code, expectedCode);
+    if (trialEnd === future) assert.equal(body.trial_ends_at, future);
+    assert.equal(requestedPaths.at(-1), '/rest/v1/company_subscriptions');
+  }
+});
 
 test('non-VAT business keeps tax calculation but has no VAT-ID form', async () => {
   const { response } = await checkout({ vat_registered: false });

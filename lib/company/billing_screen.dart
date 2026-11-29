@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../core/app_config.dart';
 import '../core/formatters.dart';
 import '../core/localization.dart';
 import '../data/fleet_repository.dart';
@@ -491,8 +490,7 @@ class _BillingScreenState extends State<BillingScreen> {
             data.status == 'canceled' &&
             _billingMode == 'test';
         final trialCheckout = fleetTrialCheckoutState(
-          qaSandbox: _billingMode == 'test' &&
-              AppConfig.isEcosystemQaBackend(AppConfig.supabaseUrl),
+          sandbox: _billingMode == 'test',
           billingProvider: data.billingProvider,
           status: data.status,
           trialEndsAt: data.trialEndsAt,
@@ -882,13 +880,13 @@ enum FleetTrialCheckoutState { notApplicable, dateUnavailable, active, ended }
 
 @visibleForTesting
 FleetTrialCheckoutState fleetTrialCheckoutState({
-  required bool qaSandbox,
+  required bool sandbox,
   required String? billingProvider,
   required String status,
   required DateTime? trialEndsAt,
   required DateTime now,
 }) {
-  if (!qaSandbox || billingProvider != 'manual' || status != 'trialing') {
+  if (!sandbox || billingProvider != 'manual' || status != 'trialing') {
     return FleetTrialCheckoutState.notApplicable;
   }
   if (trialEndsAt == null) return FleetTrialCheckoutState.dateUnavailable;
