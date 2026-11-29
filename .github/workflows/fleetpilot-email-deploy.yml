@@ -1,10 +1,6 @@
 name: Deploy FleetPilot Email Test
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/fleetpilot-email-deploy.yml'
   workflow_dispatch:
 
 permissions:

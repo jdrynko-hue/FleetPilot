@@ -1,11 +1,5 @@
 name: Deploy Flotaryx Sandbox Checkout
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'supabase/functions/flotaryx-create-checkout/**'
-      - 'tests/checkout.test.mjs'
-      - '.github/workflows/flotaryx-sandbox-checkout-deploy.yml'
   workflow_dispatch:
 
 permissions:

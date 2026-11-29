@@ -32,6 +32,15 @@ class WorkflowSecretsTests(unittest.TestCase):
                 self.assertNotRegex(source, ALL_SECRETS)
                 self.assertNotRegex(source, r'(?m)^\s*secrets:\s*inherit\b')
 
+    def test_supabase_management_workflows_are_manual(self):
+        for path in sorted(WORKFLOWS.glob('*.y*ml')):
+            source = path.read_text()
+            if not re.search(r"""\bsecrets\s*(?:\.\s*|\[\s*['"])\s*SUPABASE_ACCESS_TOKEN\b""", source):
+                continue
+            with self.subTest(workflow=path.name):
+                workflow = yaml.load(source, Loader=yaml.BaseLoader)
+                self.assertEqual(events(workflow), {'workflow_dispatch'})
+
     def test_live_stripe_workflows_are_manual_only(self):
         workflows = sorted(WORKFLOWS.glob('*live*.y*ml'))
         self.assertTrue(workflows, 'Expected to validate the existing Live workflows')
