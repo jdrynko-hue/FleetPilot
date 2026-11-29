@@ -1,6 +1,12 @@
 // Flotaryx: authenticated self-service billing management (Stripe TEST ONLY).
 // Never send a service key or Stripe key to the browser.
-const allowedOrigin = 'https://flotaryx.com';
+// Optional per-environment override (e.g. a QA site). Must be a bare https origin;
+// anything else is ignored and the production origin is used.
+const defaultOrigin = 'https://flotaryx.com';
+const configuredOrigin = Deno.env.get('FLOTARYX_APP_ORIGIN') ?? '';
+const allowedOrigin = /^https:\/\/[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d{1,5})?$/.test(configuredOrigin)
+  ? configuredOrigin
+  : defaultOrigin;
 const cors = {
   'Access-Control-Allow-Origin': allowedOrigin,
   'Access-Control-Allow-Headers': 'authorization, apikey, x-client-info, content-type',
@@ -122,7 +128,7 @@ Deno.serve(async (request: Request) => {
     }
     if (action === 'portal') {
       const form = new URLSearchParams({customer: account.stripe_customer_id,
-        return_url: 'https://flotaryx.com/app/'});
+        return_url: allowedOrigin + '/app/'});
       const result = await stripe('/billing_portal/sessions', form);
       if (!result.ok || !String(result.body.url || '').startsWith('https://billing.stripe.com/')) {
         return respond({ error: 'Stripe Customer Portal must first be enabled in Stripe Sandbox settings.' }, 409);
