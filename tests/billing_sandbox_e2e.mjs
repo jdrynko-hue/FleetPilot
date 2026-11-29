@@ -127,26 +127,29 @@ async function sessionFromCheckout(response, company) {
 
 async function fillCard(page, number) {
   const form = page.frameLocator('iframe[title="Secure embedded form frame"]');
-  const card = form.getByRole('textbox', { name: 'Card number', exact: true });
+  const card = form.locator('input[name="number"]');
+  const cardOption = form.getByRole('button', { name: 'Card', exact: true });
   checkpoint = 'choose card';
-  await form.getByRole('button', { name: 'Card', exact: true }).or(card).first().waitFor();
-  if (!await card.isVisible()) {
-    await form.getByRole('button', { name: 'Card', exact: true }).click();
-  }
+  await cardOption.or(card).first().waitFor();
+  if (!await card.isVisible()) await cardOption.click();
 
-  checkpoint = 'fill card details';
+  // Stripe localizes the accessible labels according to the browser locale.
+  // These field names were verified on the hosted Fleet Sandbox form.
+  checkpoint = 'fill card number';
   await card.fill(number);
-  await form.getByRole('textbox', { name: 'Expiration (MM/YY)' }).fill('1234');
-  await form.getByRole('textbox', { name: 'Security code' }).fill('123');
+  checkpoint = 'fill card expiry';
+  await form.locator('input[name="expiry"]').fill('1234');
+  checkpoint = 'fill card security code';
+  await form.locator('input[name="cvc"]').fill('123');
 
   checkpoint = 'fill billing address';
-  await form.getByRole('textbox', { name: 'Full name' }).fill('Fleet Sandbox test');
-  await form.getByRole('combobox', { name: 'Country or region' }).selectOption('GB');
+  await form.locator('input[name="name"]').fill('Fleet Sandbox test');
+  await form.locator('select[name="country"]').selectOption('GB');
   const manualAddress = form.getByText(/enter address manually/i);
   if (await manualAddress.isVisible()) await manualAddress.click();
-  await form.getByRole('combobox', { name: 'Address', exact: true }).fill('1 Test Street');
-  await form.getByPlaceholder('Town or city').fill('London');
-  await form.getByPlaceholder(/^(postal code|postcode)$/i).fill('SW1A 1AA');
+  await form.locator('input[name="addressLine1"]').fill('1 Test Street');
+  await form.locator('input[name="locality"]').fill('London');
+  await form.locator('input[name="postalCode"]').fill('SW1A 1AA');
 
   checkpoint = 'submit Stripe test card';
   await form.getByRole('button', { name: 'Pay and subscribe', exact: true }).click();
