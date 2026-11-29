@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync, readdirSync} from 'node:fs';
+import {existsSync, readFileSync, readdirSync} from 'node:fs';
 
 const directory = '.github/workflows/';
 const legacyInstallers = JSON.parse(readFileSync('tests/fixtures/archived_installers.json', 'utf8'));
@@ -46,6 +46,12 @@ for (const name of legacyInstallers) {
     assert.deepEqual(legacySafetyFailures(readFileSync(directory + name, 'utf8')), []);
   });
 }
+
+test('removed legacy billing installers cannot be launched', () => {
+  for (const name of ['flotaryx-billing-fixed-installer.yml', 'flotaryx-billing-oneclick.yml']) {
+    assert.equal(existsSync(directory + name), false, name);
+  }
+});
 
 test('every repository-writing workflow is inventoried as an archived installer', () => {
   for (const name of readdirSync(directory).filter(name => /\.ya?ml$/.test(name))) {
