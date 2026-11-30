@@ -37,7 +37,7 @@ class EcosystemModuleHub extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bookings = GarageBookingRepository(client, recoveryJournal:
-      AppConfig.bookingRecoveryQaEnabled ? createBookingRecoveryJournal() : null);
+      AppConfig.bookingRecoveryEnabled ? createBookingRecoveryJournal() : null);
     final calendar = GarageResourceCalendarRepository(client);
     if (destination.module == EcosystemModule.mechanic) {
       return GarageMechanicWorkScreen.forRepository(

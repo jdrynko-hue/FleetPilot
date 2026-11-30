@@ -45,17 +45,27 @@ durable-key contract. CI uses the pinned Supabase CLI to generate a disposable
 migration filename, then copies this proposal into that isolated database.
 Incremental-upgrade tests preserve pre-existing bookings and durable identities.
 
-The browser implementation requires both `FLOTARYX_ECOSYSTEM_QA=true` and
+The QA web build requires both `FLOTARYX_ECOSYSTEM_QA=true` and
 `FLOTARYX_BOOKING_RECOVERY_QA=true`, with the exact approved QA backend URL.
-The production URL, lookalike hosts and native builds cannot enable it. Existing
-production navigation and booking transport keep their prior behaviour.
+The production web build requires `FLOTARYX_ECOSYSTEM_PRODUCTION=true` and the
+separate default-off `FLOTARYX_BOOKING_RECOVERY_PRODUCTION=true`, with the exact
+production backend URL. Lookalike hosts and native builds cannot enable the
+browser journal. The standard release build leaves recovery off.
 
 Before enabling a hosted QA build, review the exact SQL, generate a migration
 with the Supabase CLI, apply it through the approved migration process, inspect
 advisors and verify the resolver contract. The frontend opt-in follows successful
 backend verification. If the resolver is missing, the UI keeps the original
-attempt unresolved. Production rollout requires its own reviewed gate; this PR
-does not supply a production enable flag or deploy workflow.
+attempt unresolved.
+
+For a separately approved production rollout, run the read-only
+`supabase/garage_release/booking_recovery_preflight.sql` first. The incremental
+database test runs that same check with existing bookings. Review and apply only
+the recovery proposal in a versioned transaction, then verify authenticated
+request and resolver access, denied anonymous access and private key ledgers.
+Enable the production flag in a separate reviewed build. If the web rollout
+fails, restore the previous build with the flag off. Preserve both ledgers and
+the resolver so a previously closed key cannot become writable again.
 
 ## Evidence covered by automated checks
 

@@ -4,13 +4,26 @@ import 'package:fleetpilot/core/app_config.dart';
 void main() {
   const qa = 'https://fyestmquqvkdebxxbcky.supabase.co';
   const production = 'https://wqhymmtiawfwjikdaujo.supabase.co';
-  test('booking recovery is QA-only and requires both explicit flags', () {
+  test('QA booking recovery requires both QA flags and the QA backend', () {
     expect(AppConfig.bookingRecoveryEnabledFor(qa, qa: true, recovery: true), isTrue);
     expect(AppConfig.bookingRecoveryEnabledFor(qa, qa: true), isFalse);
     expect(AppConfig.bookingRecoveryEnabledFor(qa, recovery: true), isFalse);
     for (final url in [production, '$qa/', '$qa.evil.test', 'https://example.test']) {
       expect(AppConfig.bookingRecoveryEnabledFor(url, qa: true, recovery: true), isFalse);
     }
+  });
+  test('production booking recovery requires both production flags and the exact backend', () {
+    expect(AppConfig.bookingRecoveryEnabledFor(production), isFalse);
+    expect(AppConfig.bookingRecoveryEnabledFor(production, production: true), isFalse);
+    expect(AppConfig.bookingRecoveryEnabledFor(production, productionRecovery: true), isFalse);
+    expect(AppConfig.bookingRecoveryEnabledFor(production, production: true,
+      productionRecovery: true), isTrue);
+    for (final url in [qa, '$production/', '$production.evil.test', 'https://example.test']) {
+      expect(AppConfig.bookingRecoveryEnabledFor(url, production: true,
+        productionRecovery: true), isFalse);
+    }
+    expect(AppConfig.bookingRecoveryEnabledFor(production, production: true,
+      recovery: true), isFalse);
   });
   test('each deployment requires its own explicit opt-in', () {
     expect(AppConfig.ecosystemEnabledFor(qa), isFalse);
