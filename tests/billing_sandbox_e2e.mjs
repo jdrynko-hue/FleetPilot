@@ -152,7 +152,7 @@ async function fillCard(page, number) {
   await form.locator('input[name="postalCode"]').fill('SW1A 1AA');
 
   checkpoint = 'submit Stripe test card';
-  await form.getByRole('button', { name: 'Pay and subscribe', exact: true }).click();
+  await form.getByTestId('payment-form-submit-button').click();
   return form;
 }
 
@@ -259,9 +259,7 @@ try {
     assert.equal(await hasFleetAccess(token, declinedCompany), false);
     const expired = await stripe(`checkout/sessions/${declined.session.id}/expire`, { method: 'POST' });
     assert.equal(expired.status, 'expired');
-    await supabase(`/rest/v1/flotaryx_test_checkout_reservations?company_id=eq.${declinedCompany}&stripe_session_id=eq.${declined.session.id}`, {
-      method: 'PATCH', body: { reservation_expires_at: new Date(Date.now() - 60_000).toISOString() }, expected: 204,
-    });
+    checkpoint = 'restart after Stripe confirms expiration';
     const restarted = await sessionFromCheckout(await checkout(token, declinedCompany), declinedCompany);
     assert.notEqual(restarted.session.id, declined.session.id);
     await stripe(`checkout/sessions/${restarted.session.id}/expire`, { method: 'POST' });

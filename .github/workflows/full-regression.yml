@@ -9,12 +9,18 @@ on:
       - 'pubspec.lock'
       - 'web/app/index.html'
       - 'supabase/functions/**'
+      - 'supabase/migrations/**'
+      - 'supabase/qa_hardening/**'
+      - 'supabase/garage_staging/**'
+      - 'supabase/garage_release/**'
+      - 'tools/sql_security_audit.py'
+      - 'web/legal/**'
       - 'tests/**'
       - 'tools/qa_artifact_integrity.py'
       - 'tools/verify_flutter_toolchain.py'
       - 'tool/flutter-toolchain.json'
       - 'tools/prepare_marketing_release.py'
-      - '.github/workflows/full-regression.yml'
+      - '.github/workflows/**'
   push:
     branches: [main]
     paths:
@@ -24,12 +30,18 @@ on:
       - 'pubspec.lock'
       - 'web/app/index.html'
       - 'supabase/functions/**'
+      - 'supabase/migrations/**'
+      - 'supabase/qa_hardening/**'
+      - 'supabase/garage_staging/**'
+      - 'supabase/garage_release/**'
+      - 'tools/sql_security_audit.py'
+      - 'web/legal/**'
       - 'tests/**'
       - 'tools/qa_artifact_integrity.py'
       - 'tools/verify_flutter_toolchain.py'
       - 'tool/flutter-toolchain.json'
       - 'tools/prepare_marketing_release.py'
-      - '.github/workflows/full-regression.yml'
+      - '.github/workflows/**'
   workflow_dispatch:
 
 permissions:
@@ -40,6 +52,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  workflow-credentials:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install PyYAML==6.0.3
+      - run: python3 -B tests/workflow_secrets_test.py -v
+
   qa-artifact-integrity:
     runs-on: ubuntu-latest
     timeout-minutes: 3
@@ -49,6 +72,9 @@ jobs:
         run: |
           python3 -B tests/qa_artifact_integrity_test.py -v
           python3 -B tests/flutter_toolchain_test.py -v
+          python3 -B tests/trial_policy_test.py -v
+          python3 -B tests/sql_security_audit_test.py -v
+          python3 -B tests/translation_parity_test.py -v
 
   sandbox-backend:
     runs-on: ubuntu-latest
@@ -59,7 +85,51 @@ jobs:
         with:
           node-version: '24'
       - name: Test current Sandbox backend sources without external services
-        run: node --experimental-strip-types --test tests/checkout.test.mjs tests/billing-manage.test.mjs tests/webhook.test.mjs tests/landing_language_handoff.test.mjs
+        run: node --experimental-strip-types --test tests/checkout.test.mjs tests/billing-manage.test.mjs tests/webhook.test.mjs tests/app_origin.test.mjs tests/landing_language_handoff.test.mjs
+
+  fleet-billing-schema:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.120.0
+      - name: Rebuild the Fleet billing schema on disposable Supabase
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$GITHUB_WORKSPACE/supabase/migrations"
+          order="$GITHUB_WORKSPACE/tests/fleet_billing_schema_order.txt"
+          diff -u <(find "$root" -maxdepth 1 -name '*.sql' -printf '%f\n' | sort) <(sort "$order")
+          work="$RUNNER_TEMP/flotaryx-fleet-billing-schema"
+          mkdir -p "$work"
+          cd "$work"
+          supabase init --yes
+          mkdir -p supabase/migrations
+          # Legacy filenames share date prefixes. Give each local copy a unique
+          # version while preserving hosted rollout order. Never link this stack.
+          seq=0
+          while IFS= read -r migration; do
+            seq=$((seq + 1))
+            printf -v version '2026112900%04d' "$seq"
+            cp "$root/$migration" "supabase/migrations/${version}_$migration"
+          done < "$order"
+          supabase start -x studio,analytics,imgproxy
+          container=supabase_db_flotaryx-fleet-billing-schema
+          docker exec "$container" psql -X -U postgres -v ON_ERROR_STOP=1 -c \
+            "INSERT INTO auth.users(id) VALUES ('10000000-0000-4000-8000-000000000001')"
+          docker exec -i "$container" psql -X -U postgres -v ON_ERROR_STOP=1 \
+            < "$GITHUB_WORKSPACE/tests/fleet_billing_schema_verify.sql"
+      - name: Remove the disposable stack
+        if: always()
+        working-directory: ${{ runner.temp }}
+        run: |
+          work="$RUNNER_TEMP/flotaryx-fleet-billing-schema"
+          if [ -f "$work/supabase/config.toml" ]; then
+            cd "$work"
+            supabase stop --no-backup
+          fi
 
   flutter:
     needs: qa-artifact-integrity

@@ -1,10 +1,6 @@
 name: FleetPilot Email Deploy - Direct API
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/fleetpilot-email-deploy-direct.yml'
   workflow_dispatch:
 
 permissions:
