@@ -151,8 +151,9 @@ class _EcosystemGateState extends State<EcosystemGate> {
             Text(GarageUiText.get('chooseModule'),
               style: Theme.of(context).textTheme.headlineSmall),
             if (_error != null) Text(_error!),
-            _tile('ecosystem_fleet', access.hasFleet ? 'Flotaryx Fleet' :
-              GarageUiText.get('createFleet'), Icons.local_shipping_outlined,
+            // CompanyGate fetches membership again when opened. An invitation
+            // may have been accepted in another tab since this picker loaded.
+            _tile('ecosystem_fleet', 'Flotaryx Fleet', Icons.local_shipping_outlined,
               const EcosystemDestination(EcosystemModule.fleet)),
             if (widget.createWorkshopBuilder != null)
               Card(child: ListTile(key: const Key('ecosystem_create_workshop'),

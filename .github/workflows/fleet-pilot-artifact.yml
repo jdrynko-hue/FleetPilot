@@ -1,0 +1,103 @@
+name: Fleet UK pilot artifact
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/fleet-pilot-artifact.yml'
+      - '.github/workflows/deploy.yml'
+      - 'lib/**'
+      - 'pubspec.*'
+      - 'web/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fleet-pilot-artifact-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.1'
+          cache: true
+      - name: Verify source and toolchain
+        run: |
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          flutter --version --machine > "$RUNNER_TEMP/fleet-toolchain.json"
+          python3 -B tools/verify_flutter_toolchain.py --actual "$RUNNER_TEMP/fleet-toolchain.json"
+      - name: Build the public Flutter configuration without publishing
+        run: |
+          flutter create --platforms=web --project-name fleetpilot .
+          flutter pub get
+          cp web/app/index.html web/index.html
+          flutter build web --release --base-href /app/ \
+            --dart-define=SUPABASE_URL=https://wqhymmtiawfwjikdaujo.supabase.co \
+            --dart-define=FLOTARYX_ECOSYSTEM_PRODUCTION=true \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_j638npcsGiRpQqYbVoz1Rg_qo4vA6tt
+      - name: Check assembled entrypoints and record the artifact inventory
+        run: |
+          set -euo pipefail
+          mkdir -p candidate
+          cp -a web/. candidate/
+          git show HEAD:web/index.html > candidate/index.html
+          sed -i 's|<base href="\$FLUTTER_BASE_HREF">|<base href="/">|' candidate/index.html
+          cp -a build/web/. candidate/app/
+          for path in index.html CNAME app/index.html app/flutter_bootstrap.js app/main.dart.js \
+              app/manifest.json icons/Icon-192.png privacy/index.html terms/index.html; do
+            test -s "candidate/$path"
+          done
+          grep -Fq 'href="/app/?portal=fleet"' candidate/index.html
+          grep -Fq '<base href="/app/">' candidate/app/index.html
+          grep -Fq 'flutter_bootstrap.js' candidate/app/index.html
+          if rg -l '(sk_(test|live)_[A-Za-z0-9]{16,}|whsec_[A-Za-z0-9]{16,}|sb_secret_[A-Za-z0-9_-]{16,})' candidate >/dev/null; then
+            echo 'A server-only credential pattern appears in the candidate'
+            exit 1
+          fi
+          python3 -B tools/qa_artifact_integrity.py create --root candidate \
+            --declared-source-commit "$CANDIDATE_SHA" --declared-source-tree "$(git rev-parse 'HEAD^{tree}')" \
+            > "$RUNNER_TEMP/fleet-inventory.json"
+          digest=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["manifest_sha256"])' < "$RUNNER_TEMP/fleet-inventory.json")
+          python3 -B tools/qa_artifact_integrity.py verify --root candidate --manifest-sha256 "$digest"
+          echo "Fleet UK candidate $CANDIDATE_SHA, inventory SHA-256 $digest" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fleet-uk-pilot-candidate
+          path: candidate
+          if-no-files-found: error
+          retention-days: 3
+
+  public-entrypoints:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Read the current public Fleet entrypoints
+        run: |
+          set -euo pipefail
+          base=https://flotaryx.com
+          fetch() {
+            curl --fail --silent --show-error --connect-timeout 8 --max-time 20 \
+              --proto '=https' "$base/$1" -o "$2"
+          }
+          fetch '' homepage.html
+          fetch 'app/?portal=fleet' portal.html
+          fetch 'app/flutter_bootstrap.js' bootstrap.js
+          fetch 'privacy/' privacy.html
+          fetch 'terms/' terms.html
+          grep -Fq 'href="/app/?portal=fleet"' homepage.html
+          grep -Fq 'flutter_bootstrap.js' portal.html
+          test -s bootstrap.js
+          grep -Fqi 'privacy' privacy.html
+          grep -Fqi 'terms' terms.html
+          echo 'Public homepage, Fleet entry, portal bootstrap and legal URLs served the expected content.' >> "$GITHUB_STEP_SUMMARY"
