@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm:
-        description: Type RUN-FLEET-SANDBOX-QA for Checkout or RUN-FLEET-SANDBOX-RENEWAL-QA for renewal
+        description: Type RUN-FLEET-SANDBOX-QA, RUN-FLEET-SANDBOX-RENEWAL-QA or RUN-FLEET-SANDBOX-MANAGE-QA
         required: true
         type: string
 
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   fleet-billing-qa:
-    if: inputs.confirm == 'RUN-FLEET-SANDBOX-QA' || inputs.confirm == 'RUN-FLEET-SANDBOX-RENEWAL-QA'
+    if: inputs.confirm == 'RUN-FLEET-SANDBOX-QA' || inputs.confirm == 'RUN-FLEET-SANDBOX-RENEWAL-QA' || inputs.confirm == 'RUN-FLEET-SANDBOX-MANAGE-QA'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: fleet-billing-sandbox-qa
@@ -35,7 +35,7 @@ jobs:
         if: inputs.confirm == 'RUN-FLEET-SANDBOX-QA'
       - name: Run the selected synthetic Fleet billing scenario
         env:
-          FLEET_QA_RENEWAL_ONLY: ${{ inputs.confirm == 'RUN-FLEET-SANDBOX-RENEWAL-QA' }}
+          FLEET_QA_SCENARIO: ${{ inputs.confirm }}
           FLEET_QA_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.FLEET_QA_SUPABASE_PUBLISHABLE_KEY }}
           FLEET_QA_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.FLEET_QA_SUPABASE_SERVICE_ROLE_KEY }}
           FLEET_QA_STRIPE_SECRET_KEY: ${{ secrets.FLEET_QA_STRIPE_SECRET_KEY }}

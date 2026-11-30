@@ -16,9 +16,9 @@ let counter = 0;
 const workdir = mkdtempSync(join(tmpdir(), 'flotaryx-origin-'));
 let postedForm;
 
-async function load(fn, override) {
+async function load(fn, override, overrides = {}) {
   let handler;
-  const env = override === undefined ? baseEnv : { ...baseEnv, FLOTARYX_APP_ORIGIN: override };
+  const env = { ...baseEnv, FLOTARYX_APP_ORIGIN: override, ...overrides };
   globalThis.Deno = { serve: (cb) => { handler = cb; }, env: { get: (key) => env[key] } };
   // Each case needs a fresh module instance; Node caches by path, so import a private copy.
   const source = readFileSync(new URL(`../supabase/functions/${fn}/index.ts`, import.meta.url), 'utf8');
@@ -27,6 +27,22 @@ async function load(fn, override) {
   await import(pathToFileURL(copy).href);
   return handler;
 }
+
+test('Fleet QA billing management accepts only its preview origin and dedicated Sandbox key', async () => {
+  const fn = 'flotaryx-billing-manage';
+  const qaUrl = 'https://fyestmquqvkdebxxbcky.supabase.co';
+  const qaOrigin = 'https://flotaryx-qa-preview.jakub-drynko.chatgpt.site';
+  const missingQaKey = await load(fn, 'https://flotaryx.com', { SUPABASE_URL: qaUrl });
+  assert.equal((await call(missingQaKey, qaOrigin)).status, 503);
+
+  const configured = await load(fn, 'https://flotaryx.com', {
+    SUPABASE_URL: qaUrl, FLOTARYX_FLEET_QA_STRIPE_SECRET_KEY: 'sk_test_mock_qa',
+  });
+  assert.equal((await call(configured, 'https://flotaryx.com')).status, 403);
+  assert.equal((await call(configured, qaOrigin)).status, 400);
+  const preflight = await configured(new Request(qaUrl + '/fn', { method: 'OPTIONS' }));
+  assert.equal(preflight.headers.get('Access-Control-Allow-Origin'), qaOrigin);
+});
 const call = (handler, origin) => handler(new Request('https://qa.supabase.test/fn', {
   method: 'POST',
   headers: { Authorization: 'Bearer mock', 'Content-Type': 'application/json', ...(origin ? { Origin: origin } : {}) },

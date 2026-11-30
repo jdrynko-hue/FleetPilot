@@ -10,7 +10,7 @@ const serviceKey = process.env.FLEET_QA_SUPABASE_SERVICE_ROLE_KEY;
 const stripeKey = process.env.FLEET_QA_STRIPE_SECRET_KEY;
 const signingSecret = process.env.FLEET_QA_STRIPE_WEBHOOK_SECRET;
 const report = [];
-const renewalOnly = process.env.FLEET_QA_RENEWAL_ONLY === 'true';
+const scenario = process.env.FLEET_QA_SCENARIO ?? 'RUN-FLEET-SANDBOX-QA';
 let checkpoint;
 
 async function step(name, expected, run) {
@@ -182,8 +182,7 @@ async function verifyReplay(company, sessionId) {
   return { event: event.id, ledgerRows: 1, status: current.status };
 }
 
-async function verifyRenewal(token, company) {
-  await expireTrial(company);
+async function createPaidSubscription(token, company) {
   const prices = await supabase('/rest/v1/flotaryx_billing_prices?' + new URLSearchParams({
     select: 'stripe_price_id', currency: 'eq.gbp', stripe_mode: 'eq.test',
     plan_code: 'eq.starter', billing_interval: 'eq.month', is_current: 'eq.true',
@@ -192,7 +191,7 @@ async function verifyRenewal(token, company) {
 
   const clock = await stripe('test_helpers/test_clocks', {
     method: 'POST', form: {
-      name: 'Flotaryx synthetic Fleet renewal QA',
+      name: 'Flotaryx synthetic Fleet billing QA',
       frozen_time: String(Math.floor(Date.now() / 1000)),
     },
   });
@@ -205,7 +204,7 @@ async function verifyRenewal(token, company) {
       value => value.status === 'ready' && value.frozen_time === time);
   };
   const customer = await stripe('customers', {
-    method: 'POST', form: { test_clock: clock.id, name: 'Synthetic Fleet renewal QA' },
+    method: 'POST', form: { test_clock: clock.id, name: 'Synthetic Fleet billing QA' },
   });
   assert.equal(customer.livemode, false);
   assert.equal(customer.test_clock, clock.id);
@@ -218,7 +217,6 @@ async function verifyRenewal(token, company) {
     return card.id;
   };
   const goodCard = await attachCard('pm_card_visa');
-  const declinedCard = await attachCard('pm_card_chargeCustomerFail');
   const initial = await stripe('subscriptions', {
     method: 'POST',
     form: {
@@ -230,9 +228,6 @@ async function verifyRenewal(token, company) {
   assert.equal(initial.livemode, false);
   assert.equal(initial.status, 'active');
   const stripeSubscription = () => stripe(`subscriptions/${initial.id}`);
-  const setCard = card => stripe(`subscriptions/${initial.id}`, {
-    method: 'POST', form: { default_payment_method: card },
-  });
   const readFleetStatus = async status => {
     const row = await eventually(() => subscription(company), entry =>
       entry.stripe_subscription_id === initial.id && entry.status === status);
@@ -240,6 +235,17 @@ async function verifyRenewal(token, company) {
     return row;
   };
   await readFleetStatus('active');
+  return { initial, stripeSubscription, goodCard, attachCard, advance, readFleetStatus };
+}
+
+async function verifyRenewal(token, company) {
+  await expireTrial(company);
+  const { initial, stripeSubscription, goodCard, attachCard, advance, readFleetStatus } =
+    await createPaidSubscription(token, company);
+  const declinedCard = await attachCard('pm_card_chargeCustomerFail');
+  const setCard = card => stripe(`subscriptions/${initial.id}`, {
+    method: 'POST', form: { default_payment_method: card },
+  });
 
   const renewalAt = initial.items.data[0].current_period_end;
   assert.ok(Number.isSafeInteger(renewalAt));
@@ -279,6 +285,72 @@ async function verifyRenewal(token, company) {
     return { currency: paid.currency, invoiceStatus: paid.status, amountPaidMinor: paid.amount_paid,
       stripeStatus: 'active', fleetStatus: 'active', access: true };
   });
+}
+
+async function verifyManagement() {
+  const token = await createOwner();
+  const company = await createCompany(token);
+  const manage = (action, expected = 200) => supabase('/functions/v1/flotaryx-billing-manage', {
+    method: 'POST', token, key: publicKey, appOrigin: true, expected,
+    body: { company_id: company, action },
+  });
+
+  await step('Unpurchased Fleet trial', 'Expired local trial has no Stripe subscription and no Fleet access', async () => {
+    await expireTrial(company);
+    const row = await subscription(company);
+    assert.equal(row.billing_provider, 'manual');
+    assert.equal(row.stripe_subscription_id, null);
+    assert.equal(await hasFleetAccess(token, company), false);
+    const result = await manage('cancel', 409);
+    assert.equal(result.error, 'No Stripe subscription for this company');
+    return { provider: 'manual', stripeSubscription: false, access: false, cancelHttpStatus: 409 };
+  });
+
+  let fixture;
+  let baseline;
+  await step('Management baseline', 'A paid GBP subscription is accessible to its owner', async () => {
+    checkpoint = 'create a paid test subscription and wait for its webhook';
+    fixture = await createPaidSubscription(token, company);
+    checkpoint = 'read owner billing status and paid invoice';
+    baseline = await manage('status');
+    assert.equal(baseline.mode, 'test');
+    assert.equal(baseline.status, 'active');
+    assert.equal(baseline.cancellation_scheduled, false);
+    assert.equal(baseline.currency, 'gbp');
+    assert.ok(Date.parse(baseline.period_end) > Date.now());
+    const { invoices } = await manage('invoices');
+    const invoice = invoices.find(row => row.id === fixture.initial.latest_invoice);
+    assert.equal(invoice?.status, 'paid');
+    assert.equal(invoice.currency, 'gbp');
+    assert.equal(invoice.total, 2900);
+    return { mode: baseline.mode, status: baseline.status, invoiceMinor: invoice.total, currency: invoice.currency };
+  });
+
+  for (const [action, scheduled] of [['cancel', true], ['resume', false]]) {
+    await step(action === 'cancel' ? 'Schedule cancellation' : 'Resume subscription',
+      'Stripe, Fleet billing and the database agree while paid access and the period end stay in place', async () => {
+        checkpoint = 'submit the change as the Fleet owner';
+        const changed = await manage(action);
+        assert.equal(changed.ok, true);
+        assert.equal(changed.cancellation_scheduled, scheduled);
+        assert.equal(changed.period_end, baseline.period_end);
+        const stripeRow = await fixture.stripeSubscription();
+        assert.equal(stripeRow.id, fixture.initial.id);
+        assert.equal(stripeRow.status, 'active');
+        assert.equal(stripeRow.cancel_at_period_end, scheduled);
+        checkpoint = 'wait for the webhook and verify paid access';
+        const row = await eventually(() => subscription(company), entry =>
+          entry.stripe_subscription_id === fixture.initial.id && entry.cancel_at_period_end === scheduled);
+        assert.equal(row.status, 'active');
+        assert.equal(Date.parse(row.current_period_end), Date.parse(baseline.period_end));
+        assert.equal(await hasFleetAccess(token, company), true);
+        const status = await manage('status');
+        assert.equal(status.cancellation_scheduled, scheduled);
+        assert.equal(status.period_end, baseline.period_end);
+        return { stripeStatus: stripeRow.status, fleetStatus: row.status, scheduled, access: true,
+          sameSubscription: true, samePeriodEnd: true };
+      });
+  }
 }
 
 let browser;
@@ -368,11 +440,15 @@ try {
     assert.equal(account.id, process.env.FLEET_QA_STRIPE_ACCOUNT_ID);
     return { project, stripeAccount: account.id };
   });
-  if (renewalOnly) {
+  if (scenario === 'RUN-FLEET-SANDBOX-RENEWAL-QA') {
     const token = await createOwner();
     await verifyRenewal(token, await createCompany(token));
-  } else {
+  } else if (scenario === 'RUN-FLEET-SANDBOX-MANAGE-QA') {
+    await verifyManagement();
+  } else if (scenario === 'RUN-FLEET-SANDBOX-QA') {
     await verifyCheckout();
+  } else {
+    throw new Error('Unknown Fleet billing QA scenario');
   }
 } catch (error) {
   console.error('Fleet Sandbox QA failed:', error.name);
