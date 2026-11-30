@@ -64,15 +64,25 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          expected=$(sha256sum supabase/functions/flotaryx-create-checkout/index.ts | awk '{print $1}')
-          supabase functions download --help
-          supabase functions download flotaryx-create-checkout --project-ref wqhymmtiawfwjikdaujo
-          actual=$(sha256sum supabase/functions/flotaryx-create-checkout/index.ts | awk '{print $1}')
-          test "$actual" = "$expected"
-          python3 - <<'PY'
-          import json, os, urllib.request
+          source_path=supabase/functions/flotaryx-create-checkout/index.ts
+          download_dir=$(mktemp -d "$RUNNER_TEMP/sandbox-checkout.XXXXXX")
+          downloaded_source="$download_dir/$source_path"
+
+          # Download outside the checkout so a missing remote file cannot match local source.
+          supabase functions download flotaryx-create-checkout \
+            --project-ref wqhymmtiawfwjikdaujo --use-api --workdir "$download_dir"
+          if [ ! -s "$downloaded_source" ]; then
+            echo '::error::Supabase CLI did not download the Sandbox Checkout source'
+            exit 1
+          fi
+          if ! cmp -s "$source_path" "$downloaded_source"; then
+            echo '::error::Downloaded Sandbox Checkout source differs from the reviewed checkout'
+            exit 1
+          fi
+          python3 - "$downloaded_source" <<'PY'
+          import json, os, sys, urllib.request
           from pathlib import Path
-          code = Path('supabase/functions/flotaryx-create-checkout/index.ts').read_text()
+          code = Path(sys.argv[1]).read_text(encoding='utf-8')
           assert 'form.set("managed_payments[enabled]", "false")' in code
           assert 'form.set("adaptive_pricing[enabled]", "false")' in code
           assert 'String(vatRegistered)' in code
@@ -81,6 +91,7 @@ jobs:
           request = urllib.request.Request(url, headers={'Authorization': 'Bearer ' + os.environ['SUPABASE_ACCESS_TOKEN']})
           with urllib.request.urlopen(request) as response:
               deployed = json.load(response)
-          assert deployed['verify_jwt'] is True
+          if deployed.get('slug') != 'flotaryx-create-checkout' or deployed.get('verify_jwt') is not True:
+              raise SystemExit('Expected Sandbox Checkout with JWT protection enabled')
           print('Sandbox Checkout verified; JWT protection enabled; version', deployed['version'])
           PY
