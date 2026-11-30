@@ -158,7 +158,8 @@ void main() {
     )));
     await tester.pumpAndSettle();
     expect(find.text('Виберіть модуль'), findsOneWidget);
-    expect(find.text('Створити автопарк'), findsOneWidget);
+    expect(find.text('Flotaryx Fleet'), findsOneWidget);
+    expect(find.text('Створити автопарк'), findsNothing);
     expect(find.text('Записи до СТО'), findsOneWidget);
     await tester.tap(find.byKey(const Key('ecosystem_logout')));
     await tester.pumpAndSettle();
