@@ -1,6 +1,21 @@
 // Flotaryx: authenticated self-service billing management (Stripe TEST ONLY).
 // Never send a service key or Stripe key to the browser.
-const allowedOrigin = 'https://flotaryx.com';
+// Fleet QA uses its own Stripe account and browser origin.
+const supabaseUrl = Deno.env.get('SUPABASE_URL');
+const fleetQA = supabaseUrl === 'https://fyestmquqvkdebxxbcky.supabase.co';
+const qaOrigin = 'https://flotaryx-qa-preview.jakub-drynko.chatgpt.site';
+const defaultOrigin = 'https://flotaryx.com';
+const configuredOrigin = Deno.env.get('FLOTARYX_APP_ORIGIN') ?? '';
+function appOrigin(value: string): string {
+  try {
+    const url = new URL(value);
+    if (url.protocol === "https:" && url.origin === value) return value;
+  } catch {
+    // Malformed values leave the default origin in effect.
+  }
+  return defaultOrigin;
+}
+const allowedOrigin = fleetQA ? qaOrigin : appOrigin(configuredOrigin);
 const cors = {
   'Access-Control-Allow-Origin': allowedOrigin,
   'Access-Control-Allow-Headers': 'authorization, apikey, x-client-info, content-type',
@@ -27,8 +42,7 @@ Deno.serve(async (request: Request) => {
   if (request.method !== 'POST') return respond({ error: 'POST required' }, 405);
   const origin = request.headers.get('origin');
   if (origin && origin !== allowedOrigin) return respond({ error: 'Origin not allowed' }, 403);
-  const stripeKey = Deno.env.get('STRIPE_SECRET_KEY');
-  const supabaseUrl = Deno.env.get('SUPABASE_URL');
+  const stripeKey = Deno.env.get(fleetQA ? 'FLOTARYX_FLEET_QA_STRIPE_SECRET_KEY' : 'STRIPE_SECRET_KEY');
   const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
   if (!stripeKey?.startsWith('sk_test_') || !supabaseUrl || !anonKey) {
     return respond({ error: 'Sandbox billing is not configured' }, 503);
@@ -122,7 +136,7 @@ Deno.serve(async (request: Request) => {
     }
     if (action === 'portal') {
       const form = new URLSearchParams({customer: account.stripe_customer_id,
-        return_url: 'https://flotaryx.com/app/'});
+        return_url: allowedOrigin + '/app/'});
       const result = await stripe('/billing_portal/sessions', form);
       if (!result.ok || !String(result.body.url || '').startsWith('https://billing.stripe.com/')) {
         return respond({ error: 'Stripe Customer Portal must first be enabled in Stripe Sandbox settings.' }, 409);

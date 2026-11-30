@@ -14,10 +14,32 @@ void main() {
         opened=d;return const Scaffold(body:Text('Actual booking destination'));
       })));
     await tester.pumpAndSettle();
-    expect(opened,isNull);expect(find.text('Create a fleet'),findsOneWidget);
+    expect(opened, isNull);
+    expect(find.text('Flotaryx Fleet'), findsOneWidget);
+    expect(find.text('Create a fleet'), findsNothing);
     await tester.tap(find.byKey(const Key('ecosystem_customer')));
     await tester.pumpAndSettle();expect(opened!.module,EcosystemModule.customer);
     expect(find.text('Actual booking destination'),findsOneWidget);
+  });
+  testWidgets('a stale membership snapshot leaves Fleet navigation available', (tester) async {
+    var acceptedInAnotherTab = false;
+    await tester.pumpWidget(MaterialApp(home: EcosystemGate(
+      loadAccess: () async => const EcosystemAccess(hasFleet: false, garages: []),
+      signOut: () async {},
+      destinationBuilder: (destination) {
+        expect(destination.module, EcosystemModule.fleet);
+        return Scaffold(body: Text(acceptedInAnotherTab ? 'Fleet dashboard' : 'Fleet setup'));
+      },
+    )));
+    await tester.pumpAndSettle();
+    acceptedInAnotherTab = true;
+
+    expect(find.text('Create a fleet'), findsNothing);
+    await tester.tap(find.byKey(const Key('ecosystem_fleet')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Fleet dashboard'), findsOneWidget);
+    expect(find.text('Fleet setup'), findsNothing);
   });
   testWidgets('failed refresh hides previous staff access and private errors', (tester) async {
     var fail=false;

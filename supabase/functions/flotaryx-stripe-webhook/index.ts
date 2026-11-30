@@ -1,4 +1,4 @@
-
+const qaDatabase = "https://fyestmquqvkdebxxbcky.supabase.co";
 const cors = { "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
 const interested = new Set([
@@ -7,6 +7,10 @@ const interested = new Set([
 ]);
 function response(body: Record<string, unknown>, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: cors });
+}
+function directPayments(value: unknown): boolean {
+  return value == null || (typeof value === "object" && !Array.isArray(value)
+    && (value as Record<string, unknown>).enabled === false);
 }
 function bytes(hex: string): Uint8Array | null {
   if (!/^[a-fA-F0-9]{64}$/.test(hex)) return null;
@@ -38,9 +42,10 @@ async function validSignature(raw: string, header: string, secret: string): Prom
 }
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method !== "POST") return response({ error: "POST required" }, 405);
-  const key = Deno.env.get("STRIPE_SECRET_KEY");
-  const signingSecret = Deno.env.get("STRIPE_WEBHOOK_SECRET");
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const privateQa = supabaseUrl === qaDatabase;
+  const key = Deno.env.get(privateQa ? "FLOTARYX_FLEET_QA_STRIPE_SECRET_KEY" : "STRIPE_SECRET_KEY");
+  const signingSecret = Deno.env.get(privateQa ? "FLOTARYX_FLEET_QA_STRIPE_WEBHOOK_SECRET" : "STRIPE_WEBHOOK_SECRET");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!key || !key.startsWith("sk_test_") || !signingSecret ||
       !signingSecret.startsWith("whsec_") || !supabaseUrl || !serviceKey) {
@@ -63,6 +68,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
   if (event.type === "checkout.session.completed") {
     const session = event.data?.object;
     if (session?.mode !== "subscription") return response({ received: true, ignored: true });
+    if (privateQa && !directPayments(session.managed_payments)) {
+      return response({ error: "Checkout seller mode does not match Fleet direct billing" }, 422);
+    }
     subscriptionId = session.subscription;
   } else {
     subscriptionId = event.data?.object?.id;
@@ -71,6 +79,16 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return response({ error: "Subscription ID missing" }, 400);
   }
   try {
+    const rpcHeaders = { apikey: serviceKey, Authorization: "Bearer " + serviceKey,
+      "Content-Type": "application/json" };
+    const syncStart = await fetch(
+      supabaseUrl + "/rest/v1/rpc/flotaryx_begin_stripe_subscription_sync",
+      { method: "POST", headers: rpcHeaders, body: "{}" });
+    if (!syncStart.ok) return response({ error: "Subscription sync unavailable" }, 503);
+    const readVersion = await syncStart.json();
+    if (typeof readVersion !== "string" || !/^[1-9]\d*$/.test(readVersion)) {
+      return response({ error: "Invalid subscription sync version" }, 503);
+    }
     const stripeResponse = await fetch(
       "https://api.stripe.com/v1/subscriptions/" + encodeURIComponent(subscriptionId),
       { headers: { Authorization: "Bearer " + key } });
@@ -81,6 +99,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const subscription = await stripeResponse.json();
     if (subscription.livemode !== false || subscription.id !== subscriptionId) {
       return response({ error: "Subscription environment mismatch" }, 400);
+    }
+    if (privateQa && !directPayments(subscription.managed_payments)) {
+      return response({ error: "Subscription seller mode does not match Fleet direct billing" }, 422);
     }
     const metadata = subscription.metadata || {};
     const companyId = String(metadata.company_id || "");
@@ -117,12 +138,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
       _current_period_start: ts(item.current_period_start),
       _current_period_end: ts(item.current_period_end),
       _cancel_at_period_end: subscription.cancel_at_period_end === true,
+      _read_version: readVersion,
     };
     const saveResponse = await fetch(
       supabaseUrl + "/rest/v1/rpc/flotaryx_apply_stripe_subscription_event",
-      { method: "POST",
-        headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey,
-          "Content-Type": "application/json" }, body: JSON.stringify(rpcBody) });
+      { method: "POST", headers: rpcHeaders, body: JSON.stringify(rpcBody) });
     if (!saveResponse.ok) {
       console.error("Subscription reconciliation failed", saveResponse.status,
         (await saveResponse.text()).slice(0,150));

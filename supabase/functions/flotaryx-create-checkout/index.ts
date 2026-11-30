@@ -1,4 +1,17 @@
-const allowedOrigin = "https://flotaryx.com";
+// Optional per-environment override (e.g. a QA site). Must be a bare https origin;
+// anything else is ignored and the production origin is used.
+const defaultOrigin = "https://flotaryx.com";
+const configuredOrigin = Deno.env.get("FLOTARYX_APP_ORIGIN") ?? "";
+function appOrigin(value: string): string {
+  try {
+    const url = new URL(value);
+    if (url.protocol === "https:" && url.origin === value) return value;
+  } catch {
+    // Malformed values leave the default origin in effect.
+  }
+  return defaultOrigin;
+}
+const allowedOrigin = appOrigin(configuredOrigin);
 const cors = {
   "Access-Control-Allow-Origin": allowedOrigin,
   "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",
@@ -287,8 +300,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
     const form = new URLSearchParams();
     form.set("mode", "subscription");
-    form.set("success_url", "https://flotaryx.com/app/?billing=success&fleet=" + encodeURIComponent(companyId) + "&session_id={CHECKOUT_SESSION_ID}");
-    form.set("cancel_url", "https://flotaryx.com/app/?billing=cancel&fleet=" + encodeURIComponent(companyId));
+    form.set("success_url", allowedOrigin + "/app/?billing=success&fleet=" + encodeURIComponent(companyId) + "&session_id={CHECKOUT_SESSION_ID}");
+    form.set("cancel_url", allowedOrigin + "/app/?billing=cancel&fleet=" + encodeURIComponent(companyId));
     form.set("client_reference_id", companyId);
     form.set("line_items[0][price]", String(price.stripe_price_id));
     form.set("line_items[0][quantity]", String(planCode === "starter" ? 1 : count));

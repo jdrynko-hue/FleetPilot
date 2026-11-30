@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm:
-        description: Type RUN-FLEET-SANDBOX-QA to create synthetic QA records and pay with a Stripe test card
+        description: Type RUN-FLEET-SANDBOX-QA, RUN-FLEET-SANDBOX-RENEWAL-QA or RUN-FLEET-SANDBOX-MANAGE-QA
         required: true
         type: string
 
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   fleet-billing-qa:
-    if: inputs.confirm == 'RUN-FLEET-SANDBOX-QA'
+    if: inputs.confirm == 'RUN-FLEET-SANDBOX-QA' || inputs.confirm == 'RUN-FLEET-SANDBOX-RENEWAL-QA' || inputs.confirm == 'RUN-FLEET-SANDBOX-MANAGE-QA'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: fleet-billing-sandbox-qa
@@ -26,10 +26,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: npm install --no-save --no-package-lock --ignore-scripts playwright@1.56.1
+      - name: Verify Checkout recovery before using Sandbox credentials
+        run: node --experimental-strip-types --test tests/fleet_qa_checkout_recovery.test.mjs
+      - run: npm install --no-save --no-package-lock --ignore-scripts playwright@1.56.1 @electric-sql/pglite@0.6.1
+      - name: Verify the release RPC on disposable PostgreSQL
+        run: node tests/fleet_qa_checkout_release.mjs
       - run: npx playwright install --with-deps chromium
-      - name: Run the synthetic Fleet purchase
+        if: inputs.confirm == 'RUN-FLEET-SANDBOX-QA'
+      - name: Run the selected synthetic Fleet billing scenario
         env:
+          FLEET_QA_SCENARIO: ${{ inputs.confirm }}
           FLEET_QA_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.FLEET_QA_SUPABASE_PUBLISHABLE_KEY }}
           FLEET_QA_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.FLEET_QA_SUPABASE_SERVICE_ROLE_KEY }}
           FLEET_QA_STRIPE_SECRET_KEY: ${{ secrets.FLEET_QA_STRIPE_SECRET_KEY }}
