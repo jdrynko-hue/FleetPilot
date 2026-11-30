@@ -61,9 +61,12 @@ jobs:
           grep -Fq 'href="/app/?portal=fleet"' candidate/index.html
           grep -Fq '<base href="/app/">' candidate/app/index.html
           grep -Fq 'flutter_bootstrap.js' candidate/app/index.html
-          if rg -l '(sk_(test|live)_[A-Za-z0-9]{16,}|whsec_[A-Za-z0-9]{16,}|sb_secret_[A-Za-z0-9_-]{16,})' candidate >/dev/null; then
+          if rg --hidden --no-ignore -l '(sk_(test|live)_[A-Za-z0-9]{16,}|whsec_[A-Za-z0-9]{16,}|sb_secret_[A-Za-z0-9_-]{16,})' candidate >/dev/null; then
             echo 'A server-only credential pattern appears in the candidate'
             exit 1
+          else
+            scan_status=$?
+            test "$scan_status" -eq 1
           fi
           python3 -B tools/qa_artifact_integrity.py create --root candidate \
             --declared-source-commit "$CANDIDATE_SHA" --declared-source-tree "$(git rev-parse 'HEAD^{tree}')" \
@@ -75,6 +78,7 @@ jobs:
         with:
           name: fleet-uk-pilot-candidate
           path: candidate
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 3
 
