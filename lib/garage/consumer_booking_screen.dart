@@ -71,6 +71,7 @@ class _GarageBookingSearchState extends State<GarageBookingSearchScreen> {
   List<GarageBookingWorkshop> _shops = const [];
   String _serviceFilter = '';
   String _countryFilter = '';
+  bool _showSearchFields = true;
   bool _searched = false;
   int _scope = 0;
   bool _busy = false;
@@ -108,6 +109,7 @@ class _GarageBookingSearchState extends State<GarageBookingSearchScreen> {
   }
 
   void _restoreInitialIntent() {
+    _showSearchFields = widget.directorySearch == null || widget.initialWorkshopId == null;
     final city = widget.initialCity?.trim();
     if (city != null && city.length <= 80) _city.text = city;
     if (widget.initialWorkshopId != null) {
@@ -249,7 +251,7 @@ class _GarageBookingSearchState extends State<GarageBookingSearchScreen> {
       if (result == BookingRequestExit.bookings && viewBookings != null) {
         viewBookings();
       } else {
-        await _search();
+        await _search(workshopId: _showSearchFields ? null : widget.initialWorkshopId);
       }
     } catch (_) {
       if (mounted && generation == _generation) {
@@ -330,47 +332,54 @@ class _GarageBookingSearchState extends State<GarageBookingSearchScreen> {
         ..._recoveryWidgets(),
         Text(GarageUiText.get('bookingSearchHint'),
             key: const Key('booking_not_guaranteed')),
-        if (widget.directorySearch != null)
-          Text(authText(
-            'Postcode coverage: LU1–LU7. Distances are approximate and measured between postcode districts.',
-            'Obsługiwane kody: LU1–LU7. Odległości są przybliżone i liczone między rejonami kodów pocztowych.',
+        if (!_showSearchFields)
+          TextButton(
+            onPressed: () => setState(() => _showSearchFields = true),
+            child: Text(authText('Search other workshops', 'Szukaj innych warsztatów')),
+          ),
+        if (_showSearchFields) ...[
+          if (widget.directorySearch != null)
+            Text(authText(
+              'Postcode coverage: LU1–LU7. Distances are approximate and measured between postcode districts.',
+              'Obsługiwane kody: LU1–LU7. Odległości są przybliżone i liczone między rejonami kodów pocztowych.',
+            )),
+          const SizedBox(height: 16),
+          TextField(key: const Key('booking_search_city'),
+            controller: _city, maxLength: 80,
+            onSubmitted: (_) => _search(),
+            decoration: InputDecoration(
+              border: const OutlineInputBorder(),
+              labelText: widget.directorySearch == null
+                  ? GarageUiText.get('bookingSearchCity')
+                  : authText('Town or postcode', 'Miasto lub kod pocztowy'))),
+          KeyedSubtree(key: ValueKey(_scope), child: DropdownButtonFormField<String>(
+            key: const Key('booking_search_service'),
+            initialValue: _serviceFilter,
+            isExpanded: true,
+            decoration: InputDecoration(border: const OutlineInputBorder(),
+              labelText: GarageUiText.get('bookingSearchService')),
+            items: [
+              DropdownMenuItem(value: '', child: Text(
+                GarageUiText.get('bookingSearchAllServices'), overflow: TextOverflow.ellipsis)),
+              for (final code in GarageBookingService.values)
+                DropdownMenuItem(value: code, child: Text(
+                  bookingServiceLabel(code), overflow: TextOverflow.ellipsis)),
+            ],
+            onChanged: _busy ? null : (value) {
+              final refresh = _searched && widget.directorySearch != null;
+              setState(() => _serviceFilter = value ?? '');
+              if (refresh) _search();
+            },
           )),
-        const SizedBox(height: 16),
-        TextField(key: const Key('booking_search_city'),
-          controller: _city, maxLength: 80,
-          onSubmitted: (_) => _search(),
-          decoration: InputDecoration(
-            border: const OutlineInputBorder(),
-            labelText: widget.directorySearch == null
-                ? GarageUiText.get('bookingSearchCity')
-                : authText('Town or postcode', 'Miasto lub kod pocztowy'))),
-        KeyedSubtree(key: ValueKey(_scope), child: DropdownButtonFormField<String>(
-          key: const Key('booking_search_service'),
-          initialValue: _serviceFilter,
-          isExpanded: true,
-          decoration: InputDecoration(border: const OutlineInputBorder(),
-            labelText: GarageUiText.get('bookingSearchService')),
-          items: [
-            DropdownMenuItem(value: '', child: Text(
-              GarageUiText.get('bookingSearchAllServices'), overflow: TextOverflow.ellipsis)),
-            for (final code in GarageBookingService.values)
-              DropdownMenuItem(value: code, child: Text(
-                bookingServiceLabel(code), overflow: TextOverflow.ellipsis)),
-          ],
-          onChanged: _busy ? null : (value) {
-            final refresh = _searched && widget.directorySearch != null;
-            setState(() => _serviceFilter = value ?? '');
-            if (refresh) _search();
-          },
-        )),
-        const SizedBox(height: 12),
-        FilledButton(key: const Key('booking_search_submit'),
-          onPressed: _busy || _resolving ? null : _search,
-          child: Text(GarageUiText.get('bookingSearchAction'))),
+          const SizedBox(height: 12),
+          FilledButton(key: const Key('booking_search_submit'),
+            onPressed: _busy || _resolving ? null : _search,
+            child: Text(GarageUiText.get('bookingSearchAction'))),
+        ],
         if (_busy) const Center(child: CircularProgressIndicator()),
         if (_error != null) Text(GarageUiText.get(_error!),
           key: const Key('booking_search_error')),
-        if (_searched && _shops.isNotEmpty) ...[
+        if (_showSearchFields && _searched && _shops.isNotEmpty) ...[
           Text(GarageUiText.get('bookingSearchLimitHint'),
             key: const Key('booking_search_limit_hint')),
           const SizedBox(height: 12),

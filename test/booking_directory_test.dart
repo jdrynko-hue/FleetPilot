@@ -60,7 +60,7 @@ void main() {
     expect(find.text('QA Workshop Address, LU5 4ZZ'), findsOneWidget);
     expect(find.byKey(const Key('booking_directions_$workshopId')), findsOneWidget);
     final request = find.byKey(const Key('booking_open_$workshopId'));
-    await tester.ensureVisible(request);
+    expect(request.hitTestable(), findsOneWidget);
     await tester.tap(request);
     await tester.pumpAndSettle();
     expect(selected, workshopId);
