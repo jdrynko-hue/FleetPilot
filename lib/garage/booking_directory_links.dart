@@ -33,3 +33,17 @@ Uri? workshopDirections({String? address, String? postcode, required String city
     'travelmode': 'driving',
   });
 }
+
+Uri? workshopMapSearch({required String location, required String country,
+    String category = 'car repair'}) {
+  final place = location.trim();
+  final market = country.trim();
+  if (place.length < 2 || place.length > 80 ||
+      market.length < 2 || market.length > 80) {
+    return null;
+  }
+  return Uri.https('www.google.com', '/maps/search/', {
+    'api': '1',
+    'query': '$category, $place, $market',
+  });
+}

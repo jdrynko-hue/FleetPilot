@@ -67,6 +67,7 @@ class GarageBookingSearchScreen extends StatefulWidget {
 
 class _GarageBookingSearchState extends State<GarageBookingSearchScreen> {
   final _city = TextEditingController();
+  final _searchCountry = TextEditingController();
   final _scroll = ScrollController();
   List<GarageBookingWorkshop> _shops = const [];
   String _serviceFilter = '';
@@ -145,6 +146,7 @@ class _GarageBookingSearchState extends State<GarageBookingSearchScreen> {
       _serviceFilter = '';
       _countryFilter = '';
       _city.clear();
+      _searchCountry.clear();
       _error = null;
       _busy = false;
       _opening = false;
@@ -160,6 +162,7 @@ class _GarageBookingSearchState extends State<GarageBookingSearchScreen> {
   void dispose() {
     _generation++;
     _city.dispose();
+    _searchCountry.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -211,7 +214,10 @@ class _GarageBookingSearchState extends State<GarageBookingSearchScreen> {
     }
   }
 
-  Future<void> _directions(Uri uri) async {
+  Uri? get _externalSearch => workshopMapSearch(location: _city.text,
+      country: _searchCountry.text, category: GarageUiText.get('bookingMapMechanicTerm'));
+
+  Future<void> _openMaps(Uri uri) async {
     try {
       if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
     } catch (_) {
@@ -325,7 +331,9 @@ class _GarageBookingSearchState extends State<GarageBookingSearchScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) {
+    final mapSearch = _externalSearch;
+    return Scaffold(
     appBar: AppBar(title: Text(GarageUiText.get('findWorkshop'))),
     body: SafeArea(child: ListView(controller: _scroll, padding: const EdgeInsets.all(16),
       children: [
@@ -338,20 +346,35 @@ class _GarageBookingSearchState extends State<GarageBookingSearchScreen> {
             child: Text(authText('Search other workshops', 'Szukaj innych warsztatów')),
           ),
         if (_showSearchFields) ...[
-          if (widget.directorySearch != null)
-            Text(authText(
-              'Postcode coverage: LU1–LU7. Distances are approximate and measured between postcode districts.',
-              'Obsługiwane kody: LU1–LU7. Odległości są przybliżone i liczone między rejonami kodów pocztowych.',
-            )),
           const SizedBox(height: 16),
+          if (widget.directorySearch != null) ...[
+            TextField(key: const Key('booking_map_country'),
+              controller: _searchCountry, maxLength: 80,
+              textInputAction: TextInputAction.next,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(border: const OutlineInputBorder(),
+                labelText: tr('country'))),
+            const SizedBox(height: 8),
+          ],
           TextField(key: const Key('booking_search_city'),
             controller: _city, maxLength: 80,
+            onChanged: widget.directorySearch == null ? null : (_) => setState(() {}),
             onSubmitted: (_) => _search(),
             decoration: InputDecoration(
               border: const OutlineInputBorder(),
               labelText: widget.directorySearch == null
                   ? GarageUiText.get('bookingSearchCity')
-                  : authText('Town or postcode', 'Miasto lub kod pocztowy'))),
+                  : GarageUiText.get('bookingSearchTownOrPostcode'))),
+          if (widget.directorySearch != null) ...[
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              key: const Key('booking_map_search'),
+              icon: const Icon(Icons.map_outlined),
+              onPressed: mapSearch == null ? null : () => _openMaps(mapSearch),
+              label: Text(GarageUiText.get('bookingSearchGoogleMaps')),
+            ),
+            const SizedBox(height: 16),
+          ],
           KeyedSubtree(key: ValueKey(_scope), child: DropdownButtonFormField<String>(
             key: const Key('booking_search_service'),
             initialValue: _serviceFilter,
@@ -372,9 +395,14 @@ class _GarageBookingSearchState extends State<GarageBookingSearchScreen> {
             },
           )),
           const SizedBox(height: 12),
-          FilledButton(key: const Key('booking_search_submit'),
-            onPressed: _busy || _resolving ? null : _search,
-            child: Text(GarageUiText.get('bookingSearchAction'))),
+          if (widget.directorySearch == null)
+            FilledButton(key: const Key('booking_search_submit'),
+              onPressed: _busy || _resolving ? null : _search,
+              child: Text(GarageUiText.get('bookingSearchAction')))
+          else
+            OutlinedButton(key: const Key('booking_search_submit'),
+              onPressed: _busy || _resolving ? null : _search,
+              child: Text(GarageUiText.get('bookingSearchPartners'))),
         ],
         if (_busy) const Center(child: CircularProgressIndicator()),
         if (_error != null) Text(GarageUiText.get(_error!),
@@ -437,7 +465,7 @@ class _GarageBookingSearchState extends State<GarageBookingSearchScreen> {
                     case final directions?)
                   TextButton.icon(
                     key: Key('booking_directions_${shop.workspaceId}'),
-                    onPressed: () => _directions(directions),
+                    onPressed: () => _openMaps(directions),
                     icon: const Icon(Icons.directions_outlined),
                     label: Text(authText('Get directions', 'Wyznacz trasę')),
                   ),
@@ -446,7 +474,8 @@ class _GarageBookingSearchState extends State<GarageBookingSearchScreen> {
         ),
       ]),
     ),
-  );
+    );
+  }
 }
 
 /// Calendar/time picker interprets the selection in the user's device zone,

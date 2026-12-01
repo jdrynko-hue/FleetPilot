@@ -49,6 +49,19 @@ void main() {
     expect(workshopDirections(postcode: 'LU5 4ZZ', city: 'Dunstable'), isNull);
   });
 
+  test('public workshop search preserves the chosen European location', () {
+    final poland = workshopMapSearch(
+      location: ' 66-400 ', country: ' Polska ', category: 'mechanik samochodowy');
+    expect(poland?.host, 'www.google.com');
+    expect(poland?.path, '/maps/search/');
+    expect(poland?.queryParameters['api'], '1');
+    expect(poland?.queryParameters['query'], 'mechanik samochodowy, 66-400, Polska');
+    expect(workshopMapSearch(location: 'Köln', country: 'Deutschland')?.queryParameters['query'],
+      'car repair, Köln, Deutschland');
+    expect(workshopMapSearch(location: '66-400', country: ''), isNull);
+    expect(workshopMapSearch(location: '  ', country: 'Polska'), isNull);
+  });
+
   testWidgets('a direct link loads one public card and keeps the booking target', (tester) async {
     String? lookedUp;
     String? selected;
