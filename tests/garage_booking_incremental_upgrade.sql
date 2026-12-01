@@ -102,6 +102,7 @@ COMMIT;
 -- Install recovery only after an existing durable identity has real data.
 CREATE TEMP TABLE recovery_key_snapshot AS SELECT jsonb_agg(to_jsonb(k) ORDER BY request_key) AS rows
  FROM garage_private.booking_request_keys k;
+\ir ../supabase/garage_release/booking_recovery_preflight.sql
 \ir ../supabase/garage_staging/proposals/booking_request_recovery.sql
 DO $$ BEGIN
  IF (SELECT rows FROM recovery_key_snapshot) IS DISTINCT FROM
