@@ -152,7 +152,7 @@ async function fillCard(page, number) {
   await form.locator('input[name="postalCode"]').fill('SW1A 1AA');
 
   checkpoint = 'submit Stripe test card';
-  await form.getByRole('button', { name: 'Pay and subscribe', exact: true }).click();
+  await form.getByTestId('payment-form-submit-button').click();
   return form;
 }
 
