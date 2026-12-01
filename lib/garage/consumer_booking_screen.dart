@@ -215,7 +215,7 @@ class _GarageBookingSearchState extends State<GarageBookingSearchScreen> {
   }
 
   Uri? get _externalSearch => workshopMapSearch(location: _city.text,
-      country: _searchCountry.text, category: authText('car repair', 'mechanik samochodowy'));
+      country: _searchCountry.text, category: GarageUiText.get('bookingMapMechanicTerm'));
 
   Future<void> _openMaps(Uri uri) async {
     try {
@@ -364,14 +364,14 @@ class _GarageBookingSearchState extends State<GarageBookingSearchScreen> {
               border: const OutlineInputBorder(),
               labelText: widget.directorySearch == null
                   ? GarageUiText.get('bookingSearchCity')
-                  : authText('Town or postcode', 'Miasto lub kod pocztowy'))),
+                  : GarageUiText.get('bookingSearchTownOrPostcode'))),
           if (widget.directorySearch != null) ...[
             const SizedBox(height: 8),
             FilledButton.icon(
               key: const Key('booking_map_search'),
               icon: const Icon(Icons.map_outlined),
               onPressed: mapSearch == null ? null : () => _openMaps(mapSearch),
-              label: Text(authText('Search in Google Maps', 'Szukaj w Mapach Google')),
+              label: Text(GarageUiText.get('bookingSearchGoogleMaps')),
             ),
             const SizedBox(height: 16),
           ],
@@ -402,8 +402,7 @@ class _GarageBookingSearchState extends State<GarageBookingSearchScreen> {
           else
             OutlinedButton(key: const Key('booking_search_submit'),
               onPressed: _busy || _resolving ? null : _search,
-              child: Text(authText(
-                'Search bookable Flotaryx workshops', 'Szukaj warsztatów z rezerwacją we Flotaryx'))),
+              child: Text(GarageUiText.get('bookingSearchPartners'))),
         ],
         if (_busy) const Center(child: CircularProgressIndicator()),
         if (_error != null) Text(GarageUiText.get(_error!),

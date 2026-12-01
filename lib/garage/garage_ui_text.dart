@@ -213,6 +213,10 @@ class GarageUiText {
     "bookingRecoveryRecorded",
     "bookingRecoveryNotReceived",
     "bookingRecoveryStorage",
+    "bookingSearchTownOrPostcode",
+    "bookingSearchGoogleMaps",
+    "bookingSearchPartners",
+    "bookingMapMechanicTerm",
   ];
 
   static const labels = <String, List<String>>{
@@ -424,6 +428,10 @@ class GarageUiText {
       "Request found. Current status: {status}. View details in My bookings.",
       "The request was not received and this attempt is now closed. You can start a new request.",
       "Booking recovery storage is unavailable. Allow browser storage and try again before sending a request.",
+      "Town or postcode",
+      "Search in Google Maps",
+      "Search bookable Flotaryx workshops",
+      "car repair",
     ],
     'pl': <String>[
       "Tylko zlecenia przydzielone do Twojego konta.",
@@ -633,6 +641,10 @@ class GarageUiText {
       "Odnaleziono zgłoszenie. Aktualny status: {status}. Szczegóły znajdziesz w Moich rezerwacjach.",
       "Zgłoszenie nie dotarło, a ta próba została zakończona. Możesz rozpocząć nowe zgłoszenie.",
       "Pamięć potrzebna do odzyskania zgłoszenia jest niedostępna. Zezwól na zapis w przeglądarce i spróbuj ponownie przed wysłaniem zgłoszenia.",
+      "Miasto lub kod pocztowy",
+      "Szukaj w Mapach Google",
+      "Szukaj warsztatów z rezerwacją we Flotaryx",
+      "mechanik samochodowy",
     ],
     'de': <String>[
       "Nur Arbeitsaufträge, die Ihrem Konto zugewiesen sind.",
@@ -842,6 +854,10 @@ class GarageUiText {
       "Anfrage gefunden. Aktueller Status: {status}. Details finden Sie unter Meine Buchungen.",
       "Die Anfrage ist nicht eingegangen und dieser Versuch ist abgeschlossen. Sie können eine neue Anfrage beginnen.",
       "Der Speicher zur Wiederherstellung der Anfrage ist nicht verfügbar. Erlauben Sie Browserspeicher und versuchen Sie es vor dem Senden erneut.",
+      "Ort oder Postleitzahl",
+      "In Google Maps suchen",
+      "Buchbare Flotaryx-Werkstätten suchen",
+      "Kfz-Werkstatt",
     ],
     'sk': <String>[
       "Iba zákazky priradené k vášmu účtu.",
@@ -1051,6 +1067,10 @@ class GarageUiText {
       "Žiadosť sa našla. Aktuálny stav: {status}. Podrobnosti nájdete v Mojich rezerváciách.",
       "Žiadosť nebola doručená a tento pokus je ukončený. Môžete začať novú žiadosť.",
       "Úložisko na obnovenie žiadosti nie je dostupné. Povoľte úložisko prehliadača a skúste to znova pred odoslaním žiadosti.",
+      "Mesto alebo PSČ",
+      "Hľadať v Mapách Google",
+      "Hľadať servisy s rezerváciou vo Flotaryxe",
+      "autoservis",
     ],
     'cs': <String>[
       "Pouze zakázky přiřazené k vašemu účtu.",
@@ -1260,6 +1280,10 @@ class GarageUiText {
       "Žádost byla nalezena. Aktuální stav: {status}. Podrobnosti najdete v Mých rezervacích.",
       "Žádost nebyla doručena a tento pokus je ukončen. Můžete začít novou žádost.",
       "Úložiště pro obnovení žádosti není dostupné. Povolte úložiště prohlížeče a zkuste to znovu před odesláním žádosti.",
+      "Město nebo PSČ",
+      "Hledat v Mapách Google",
+      "Hledat servisy s rezervací ve Flotaryxu",
+      "autoservis",
     ],
     'hu': <String>[
       "Csak a fiókjához rendelt munkalapok.",
@@ -1469,6 +1493,10 @@ class GarageUiText {
       "A kérés megtalálható. Jelenlegi állapot: {status}. Részletek a Foglalásaim alatt.",
       "A kérés nem érkezett meg, és ez a próbálkozás lezárult. Új kérést indíthat.",
       "A kérés helyreállításához szükséges tárhely nem érhető el. Engedélyezze a böngésző tárhelyét, és a kérés elküldése előtt próbálja újra.",
+      "Település vagy irányítószám",
+      "Keresés a Google Térképen",
+      "Foglalható Flotaryx-műhelyek keresése",
+      "autószerelő",
     ],
     'ro': <String>[
       "Doar comenzile de lucru atribuite contului dvs.",
@@ -1678,6 +1706,10 @@ class GarageUiText {
       "Cerere găsită. Stare actuală: {status}. Detaliile sunt în Programările mele.",
       "Cererea nu a ajuns, iar această încercare este închisă. Puteți începe o cerere nouă.",
       "Stocarea necesară recuperării cererii nu este disponibilă. Permiteți stocarea în browser și încercați din nou înainte de a trimite cererea.",
+      "Localitate sau cod poștal",
+      "Caută în Google Maps",
+      "Caută ateliere cu programare prin Flotaryx",
+      "service auto",
     ],
     'es': <String>[
       "Solo órdenes de trabajo asignadas a su cuenta.",
@@ -1887,6 +1919,10 @@ class GarageUiText {
       "Solicitud encontrada. Estado actual: {status}. Consulte los detalles en Mis reservas.",
       "La solicitud no llegó y este intento se ha cerrado. Puede iniciar una nueva solicitud.",
       "El almacenamiento para recuperar la solicitud no está disponible. Permita el almacenamiento del navegador e inténtelo de nuevo antes de enviar la solicitud.",
+      "Localidad o código postal",
+      "Buscar en Google Maps",
+      "Buscar talleres con reserva en Flotaryx",
+      "taller mecánico",
     ],
     'fr': <String>[
       "Uniquement les ordres de réparation affectés à votre compte.",
@@ -2096,6 +2132,10 @@ class GarageUiText {
       "Demande trouvée. Statut actuel : {status}. Consultez les détails dans Mes réservations.",
       "La demande n’est pas arrivée et cette tentative est clôturée. Vous pouvez commencer une nouvelle demande.",
       "Le stockage nécessaire à la récupération de la demande est indisponible. Autorisez le stockage du navigateur et réessayez avant d’envoyer la demande.",
+      "Ville ou code postal",
+      "Rechercher dans Google Maps",
+      "Trouver un garage réservable via Flotaryx",
+      "garage automobile",
     ],
     'it': <String>[
       "Solo gli ordini di lavoro assegnati al tuo account.",
@@ -2305,6 +2345,10 @@ class GarageUiText {
       "Richiesta trovata. Stato attuale: {status}. Consulta i dettagli in Le mie prenotazioni.",
       "La richiesta non è arrivata e questo tentativo è stato chiuso. Puoi iniziare una nuova richiesta.",
       "Lo spazio di archiviazione per recuperare la richiesta non è disponibile. Consenti l’archiviazione del browser e riprova prima di inviare la richiesta.",
+      "Città o codice postale",
+      "Cerca in Google Maps",
+      "Cerca officine prenotabili tramite Flotaryx",
+      "officina auto",
     ],
     'uk': <String>[
       "Лише замовлення, призначені вашому обліковому запису.",
@@ -2514,6 +2558,10 @@ class GarageUiText {
       "Запит знайдено. Поточний статус: {status}. Подробиці в розділі Мої записи.",
       "Запит не надійшов, і цю спробу завершено. Можна почати новий запит.",
       "Сховище для відновлення запиту недоступне. Дозвольте зберігання в браузері та повторіть спробу перед надсиланням запиту.",
+      "Місто або поштовий індекс",
+      "Шукати в Картах Google",
+      "Шукати майстерні із записом через Flotaryx",
+      "автосервіс",
     ],
     'pt': <String>[
       "Apenas ordens de trabalho atribuídas à sua conta.",
@@ -2723,6 +2771,10 @@ class GarageUiText {
       "Pedido encontrado. Estado atual: {status}. Consulte os detalhes em Os meus agendamentos.",
       "O pedido não chegou e esta tentativa foi encerrada. Pode iniciar um novo pedido.",
       "O armazenamento para recuperar o pedido não está disponível. Permita o armazenamento do navegador e tente novamente antes de enviar o pedido.",
+      "Localidade ou código postal",
+      "Pesquisar no Google Maps",
+      "Pesquisar oficinas com marcação no Flotaryx",
+      "oficina automóvel",
     ],
   };
 
