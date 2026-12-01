@@ -1,0 +1,19 @@
+# Stan płatności przed Etapem 0
+
+Baseline z 1 grudnia 2026. Kod referencyjny `49c6c0a2c05e23a2ff784b7a13c54bdc4fccff35`. Odczyt katalogu wykonano bez zmian w prywatnym Supabase QA. Płatności analizowano wyłącznie w Sandbox. Poniższy kontrakt jest obowiązujący.
+
+| Obszar | Obecne zachowanie |
+| --- | --- |
+| Trial Fleet | Migracja `20261125124704_flotaryx_fleet_seven_day_trial_new_companies.sql` nadaje nowym firmom 7 dni w Supabase. Przed końcem trialu i przy nieweryfikowalnej dacie funkcja Sandbox zatrzymuje płatny Checkout. Pierwszy zakup wymaga zakończenia sesji Stripe przez osobę uprawnioną. |
+| Metody płatności | Kod aktualnego Fleet Checkout nie ustawia listy `payment_method_types` ani konfiguracji wyboru metod. Konkretne metody może określać Stripe dla konta, waluty i transakcji. Potwierdzono kartę testową w przebiegach QA. Pełna lista z Dashboard Sandbox jest niezweryfikowana. Nie przyjmujemy, że każda pojawiająca się metoda jest dostępna w każdym kraju. |
+| Przebieg zakupu | Aplikacja wybiera aktualną cenę testową, kontroluje rolę i flotę, rezerwuje jedną sesję w bazie i używa hostowanego Stripe Checkout w trybie subskrypcji. Powrót trafia do `/app/?billing=success` lub `billing=cancel` z identyfikatorem floty. Istnieją kontrola wygaśnięcia, idempotencja i weryfikacja ponownie używanej sesji. |
+| Waluty | Funkcja `flotaryx-create-checkout` wybiera `GBP` dla GB, `PLN` dla PL i `EUR` dla własnej listy krajów strefy euro. Dla CZ, HU, RO i UA zwraca brak możliwości zakupu. CZ, HU, RO i UA nie są też w obecnym selektorze krajów zakładania Fleet, niezależnie od dostępności języka. |
+| Ceny | QA ma po 3 aktualne ceny w każdym z połączeń GBP/EUR/PLN i miesiąc/rok. Starter wysyła ilość 1, pozostałe plany liczbę pojazdów. Kwoty katalogu są przechowywane w minor units. Minimum 5 pojazdów i docelowe ceny z załącznika to zakres kolejnych etapów. |
+| Podatek | B2B wymaga jawnego potwierdzenia zakupu firmowego. Stripe Checkout zbiera adres, ma włączony `automatic_tax` i włącza pole VAT ID na podstawie deklaracji kupującego. Konwersja według IP i Managed Payments są wyłączone. Stawki referencyjne w rejestrze nie sterują Checkout. |
+| Obsługa subskrypcji | Funkcja `flotaryx-billing-manage` istnieje dla statusu, faktur, Stripe Customer Portal, zmiany planu, zaplanowania końca okresu i wznowienia. Sandbox sprawdza typ klucza, rolę i powiązanie subskrypcji. Odrębne funkcje Live wymagają zgody właściciela. |
+| Wejście webhook i dostęp | Funkcja Sandbox wymaga poprawnego podpisu, odrzuca zdarzenia Live oraz wiąże subskrypcję z firmą. Udokumentowany QA wykazał utratę dostępu przy `past_due` i odzyskanie po opłaceniu tej samej faktury. |
+| Garage i Booking | Założenie Garage to stały abonament bez prowizji. Obecne dowody Checkout Fleet nie pokrywają całego cyklu trzech progów Garage. Booking może wysłać prośbę o termin bez opłaty Flotaryx. Zgłoszenie nie pobiera opłaty za naprawę. |
+
+Źródła kodu. `supabase/functions/flotaryx-create-checkout/index.ts`, `flotaryx-billing-manage/index.ts`, `flotaryx-stripe-webhook/index.ts`, `lib/company/billing_screen.dart`, `lib/auth/billing_markets.dart`. Dowody. [Sandbox QA](https://github.com/jdrynko-hue/FleetPilot/actions/runs/46521691704) · [Test aktualnego backendu](https://github.com/jdrynko-hue/FleetPilot/actions/runs/46749959475) · [Oficjalna dokumentacja Stripe o doborze metod](https://docs.stripe.com/payments/payment-methods/dynamic-payment-methods).
+
+Podczas następnych zmian nie modyfikować listy metod, Stripe Dashboard, sposobu obciążania ani ścieżki zakupu. Dla rynku bez potwierdzonego zakupu utrzymać status staging. Stosowanie referencyjnej stawki VAT, rzeczywisty VAT transakcji oraz obowiązkowe e-fakturowanie wymagają odbioru dla konkretnego rynku. Zmiana finansowa i Stripe Live wymagają odrębnej decyzji właściciela.

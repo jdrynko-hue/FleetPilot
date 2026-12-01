@@ -1,0 +1,68 @@
+name: Flotaryx market foundation
+
+on:
+  pull_request:
+    paths:
+      - 'assets/markets.json'
+      - 'lib/core/market_registry.dart'
+      - 'lib/core/localization.dart'
+      - 'web/index.html'
+      - 'web/start/index.html'
+      - 'supabase/local/**'
+      - 'supabase/market_staging/**'
+      - 'test/market_registry_test.dart'
+      - 'tests/market_stage0*.sql'
+      - 'tests/local_stage0_test.py'
+      - 'tools/generate_market_registry.py'
+      - 'tools/local_stage0.py'
+      - '.github/workflows/market-stage0.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local-market-replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 17
+    env:
+      LOCAL_STAGE0_DIR: /tmp/flotaryx-stage0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.120.0
+      - name: Verify market data and selector parity
+        run: |
+          python3 -B tools/generate_market_registry.py --check
+          python3 -B tests/local_stage0_test.py
+      - name: Replay Fleet, Garage, Booking and market migrations in isolated Supabase
+        run: python3 -B tools/local_stage0.py --output "$LOCAL_STAGE0_DIR"
+      - name: Verify the 12-market matrix, access boundaries and local trial
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y postgresql-client
+          fi
+          status="$(cd "$LOCAL_STAGE0_DIR" && supabase status -o env)"
+          local_db="$(sed -n 's/^DB_URL="\([^"]*\)"$/\1/p' <<<"$status")"
+          [[ "$local_db" =~ ^postgresql://[^@]+@127\.0\.0\.1:[0-9]+/postgres$ ]]
+          echo "::add-mask::$local_db"
+          psql "$local_db" -v ON_ERROR_STOP=1 -f tests/market_stage0.sql | tee market-stage0-matrix.txt
+          psql "$local_db" -v ON_ERROR_STOP=1 -f tests/market_stage0_trial.sql
+          cat market-stage0-matrix.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: market-stage0-matrix
+          path: market-stage0-matrix.txt
+          if-no-files-found: error
+          retention-days: 14
+      - name: Stop the disposable Supabase project
+        if: always()
+        run: |
+          if [[ -f "$LOCAL_STAGE0_DIR/supabase/config.toml" ]]; then
+            cd "$LOCAL_STAGE0_DIR"
+            supabase stop --no-backup
+          fi

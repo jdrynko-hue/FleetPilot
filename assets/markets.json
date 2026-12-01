@@ -1,0 +1,513 @@
+{
+  "schema_version": 1,
+  "defaults": {
+    "status": "staging",
+    "direction": "ltr",
+    "fuel_unit": "litre",
+    "phone_format": "E.164",
+    "trial_days": 7,
+    "legal_documents": [
+      "privacy",
+      "terms",
+      "cookies",
+      "dpa",
+      "security",
+      "status"
+    ],
+    "legal_document_status": "template_for_legal_review",
+    "release_gates": {
+      "translations": false,
+      "market_e2e": false,
+      "checkout_price_currency": false,
+      "vat": false,
+      "legal_approved": false,
+      "vehicle_data": false,
+      "e_invoicing": false,
+      "payment_regression": false,
+      "seo_hreflang": false,
+      "stripe_live_owner_approved": false
+    },
+    "features": {
+      "fleet": false,
+      "garage": false,
+      "booking": false,
+      "vehicle_data": false,
+      "e_invoicing": false,
+      "partner_referrals": false
+    },
+    "manual_deadline_types": [
+      "inspection",
+      "insurance",
+      "road_tax",
+      "tachograph",
+      "transport_licence"
+    ]
+  },
+  "markets": [
+    {
+      "country": "PL",
+      "language": "pl",
+      "locale": "pl-PL",
+      "primary_for_language": true,
+      "currency": "PLN",
+      "checkout_currency": "PLN",
+      "vat_standard_bps": 2300,
+      "vat_source": "https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm",
+      "display_date_pattern": "dd.MM.yyyy",
+      "timezone": "Europe/Warsaw",
+      "phone_prefix": "+48",
+      "distance_unit": "km",
+      "address_order": [
+        "street",
+        "number",
+        "postcode",
+        "locality",
+        "region",
+        "country"
+      ],
+      "inspection_reference": {
+        "scope": "EU minimum M1/N1, national and use-specific requirements require review",
+        "first_after_months": 48,
+        "repeat_months": 24,
+        "source": "https://eur-lex.europa.eu/eli/dir/2014/45/oj/eng",
+        "automated_deadline": false
+      },
+      "vehicle_data": {
+        "mode": "manual",
+        "candidates": []
+      },
+      "extensions": []
+    },
+    {
+      "country": "GB",
+      "language": "en",
+      "locale": "en-GB",
+      "primary_for_language": true,
+      "currency": "GBP",
+      "checkout_currency": "GBP",
+      "vat_standard_bps": 2000,
+      "vat_source": "https://www.gov.uk/vat-rates",
+      "display_date_pattern": "dd/MM/yyyy",
+      "timezone": "Europe/London",
+      "phone_prefix": "+44",
+      "distance_unit": "mi",
+      "address_order": [
+        "number",
+        "street",
+        "locality",
+        "postcode",
+        "country"
+      ],
+      "inspection_reference": {
+        "scope": "GB usual MOT, exemptions and Northern Ireland require review",
+        "first_after_months": 36,
+        "repeat_months": 12,
+        "source": "https://www.gov.uk/getting-an-mot",
+        "automated_deadline": false
+      },
+      "vehicle_data": {
+        "mode": "manual",
+        "candidates": [
+          "dvla_ves",
+          "dvsa_mot_history"
+        ]
+      },
+      "extensions": [
+        "IE",
+        "MT",
+        "US",
+        "CA",
+        "AU",
+        "NZ"
+      ]
+    },
+    {
+      "country": "DE",
+      "language": "de",
+      "locale": "de-DE",
+      "primary_for_language": true,
+      "currency": "EUR",
+      "checkout_currency": "EUR",
+      "vat_standard_bps": 1900,
+      "vat_source": "https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm",
+      "display_date_pattern": "dd.MM.yyyy",
+      "timezone": "Europe/Berlin",
+      "phone_prefix": "+49",
+      "distance_unit": "km",
+      "address_order": [
+        "street",
+        "number",
+        "postcode",
+        "locality",
+        "region",
+        "country"
+      ],
+      "inspection_reference": {
+        "scope": "EU minimum M1/N1, national and use-specific requirements require review",
+        "first_after_months": 48,
+        "repeat_months": 24,
+        "source": "https://eur-lex.europa.eu/eli/dir/2014/45/oj/eng",
+        "automated_deadline": false
+      },
+      "vehicle_data": {
+        "mode": "manual",
+        "candidates": []
+      },
+      "extensions": [
+        "AT",
+        "CH",
+        "LU",
+        "LI",
+        "BE"
+      ]
+    },
+    {
+      "country": "SK",
+      "language": "sk",
+      "locale": "sk-SK",
+      "primary_for_language": true,
+      "currency": "EUR",
+      "checkout_currency": "EUR",
+      "vat_standard_bps": 2300,
+      "vat_source": "https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm",
+      "display_date_pattern": "d. M. yyyy",
+      "timezone": "Europe/Bratislava",
+      "phone_prefix": "+421",
+      "distance_unit": "km",
+      "address_order": [
+        "street",
+        "number",
+        "postcode",
+        "locality",
+        "region",
+        "country"
+      ],
+      "inspection_reference": {
+        "scope": "EU minimum M1/N1, national and use-specific requirements require review",
+        "first_after_months": 48,
+        "repeat_months": 24,
+        "source": "https://eur-lex.europa.eu/eli/dir/2014/45/oj/eng",
+        "automated_deadline": false
+      },
+      "vehicle_data": {
+        "mode": "manual",
+        "candidates": []
+      },
+      "extensions": []
+    },
+    {
+      "country": "CZ",
+      "language": "cs",
+      "locale": "cs-CZ",
+      "primary_for_language": true,
+      "currency": "CZK",
+      "checkout_currency": null,
+      "vat_standard_bps": 2100,
+      "vat_source": "https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm",
+      "display_date_pattern": "d. M. yyyy",
+      "timezone": "Europe/Prague",
+      "phone_prefix": "+420",
+      "distance_unit": "km",
+      "address_order": [
+        "street",
+        "number",
+        "postcode",
+        "locality",
+        "region",
+        "country"
+      ],
+      "inspection_reference": {
+        "scope": "EU minimum M1/N1, national and use-specific requirements require review",
+        "first_after_months": 48,
+        "repeat_months": 24,
+        "source": "https://eur-lex.europa.eu/eli/dir/2014/45/oj/eng",
+        "automated_deadline": false
+      },
+      "vehicle_data": {
+        "mode": "manual",
+        "candidates": []
+      },
+      "extensions": []
+    },
+    {
+      "country": "HU",
+      "language": "hu",
+      "locale": "hu-HU",
+      "primary_for_language": true,
+      "currency": "HUF",
+      "checkout_currency": null,
+      "vat_standard_bps": 2700,
+      "vat_source": "https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm",
+      "display_date_pattern": "yyyy. MM. dd.",
+      "timezone": "Europe/Budapest",
+      "phone_prefix": "+36",
+      "distance_unit": "km",
+      "address_order": [
+        "street",
+        "number",
+        "locality",
+        "postcode",
+        "region",
+        "country"
+      ],
+      "inspection_reference": {
+        "scope": "EU minimum M1/N1, national and use-specific requirements require review",
+        "first_after_months": 48,
+        "repeat_months": 24,
+        "source": "https://eur-lex.europa.eu/eli/dir/2014/45/oj/eng",
+        "automated_deadline": false
+      },
+      "vehicle_data": {
+        "mode": "manual",
+        "candidates": []
+      },
+      "extensions": []
+    },
+    {
+      "country": "RO",
+      "language": "ro",
+      "locale": "ro-RO",
+      "primary_for_language": true,
+      "currency": "RON",
+      "checkout_currency": null,
+      "vat_standard_bps": 2100,
+      "vat_source": "https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm",
+      "display_date_pattern": "dd.MM.yyyy",
+      "timezone": "Europe/Bucharest",
+      "phone_prefix": "+40",
+      "distance_unit": "km",
+      "address_order": [
+        "street",
+        "number",
+        "postcode",
+        "locality",
+        "region",
+        "country"
+      ],
+      "inspection_reference": {
+        "scope": "EU minimum M1/N1, national and use-specific requirements require review",
+        "first_after_months": 48,
+        "repeat_months": 24,
+        "source": "https://eur-lex.europa.eu/eli/dir/2014/45/oj/eng",
+        "automated_deadline": false
+      },
+      "vehicle_data": {
+        "mode": "manual",
+        "candidates": []
+      },
+      "extensions": [
+        "MD"
+      ]
+    },
+    {
+      "country": "ES",
+      "language": "es",
+      "locale": "es-ES",
+      "primary_for_language": true,
+      "currency": "EUR",
+      "checkout_currency": "EUR",
+      "vat_standard_bps": 2100,
+      "vat_source": "https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm",
+      "display_date_pattern": "d/M/yyyy",
+      "timezone": "Europe/Madrid",
+      "phone_prefix": "+34",
+      "distance_unit": "km",
+      "address_order": [
+        "street",
+        "number",
+        "postcode",
+        "locality",
+        "region",
+        "country"
+      ],
+      "inspection_reference": {
+        "scope": "EU minimum M1/N1, national and use-specific requirements require review",
+        "first_after_months": 48,
+        "repeat_months": 24,
+        "source": "https://eur-lex.europa.eu/eli/dir/2014/45/oj/eng",
+        "automated_deadline": false
+      },
+      "vehicle_data": {
+        "mode": "manual",
+        "candidates": []
+      },
+      "extensions": [
+        "MX",
+        "AR",
+        "CL",
+        "CO",
+        "PE",
+        "UY",
+        "EC",
+        "BO",
+        "PY",
+        "VE",
+        "CR",
+        "DO",
+        "GT",
+        "HN",
+        "NI",
+        "PA",
+        "SV",
+        "CU",
+        "GQ"
+      ]
+    },
+    {
+      "country": "FR",
+      "language": "fr",
+      "locale": "fr-FR",
+      "primary_for_language": true,
+      "currency": "EUR",
+      "checkout_currency": "EUR",
+      "vat_standard_bps": 2000,
+      "vat_source": "https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm",
+      "display_date_pattern": "dd/MM/yyyy",
+      "timezone": "Europe/Paris",
+      "phone_prefix": "+33",
+      "distance_unit": "km",
+      "address_order": [
+        "street",
+        "number",
+        "postcode",
+        "locality",
+        "region",
+        "country"
+      ],
+      "inspection_reference": {
+        "scope": "EU minimum M1/N1, national and use-specific requirements require review",
+        "first_after_months": 48,
+        "repeat_months": 24,
+        "source": "https://eur-lex.europa.eu/eli/dir/2014/45/oj/eng",
+        "automated_deadline": false
+      },
+      "vehicle_data": {
+        "mode": "manual",
+        "candidates": []
+      },
+      "extensions": [
+        "BE",
+        "LU",
+        "CH",
+        "MC",
+        "CA",
+        "SN",
+        "CI"
+      ]
+    },
+    {
+      "country": "IT",
+      "language": "it",
+      "locale": "it-IT",
+      "primary_for_language": true,
+      "currency": "EUR",
+      "checkout_currency": "EUR",
+      "vat_standard_bps": 2200,
+      "vat_source": "https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm",
+      "display_date_pattern": "dd/MM/yyyy",
+      "timezone": "Europe/Rome",
+      "phone_prefix": "+39",
+      "distance_unit": "km",
+      "address_order": [
+        "street",
+        "number",
+        "postcode",
+        "locality",
+        "region",
+        "country"
+      ],
+      "inspection_reference": {
+        "scope": "EU minimum M1/N1, national and use-specific requirements require review",
+        "first_after_months": 48,
+        "repeat_months": 24,
+        "source": "https://eur-lex.europa.eu/eli/dir/2014/45/oj/eng",
+        "automated_deadline": false
+      },
+      "vehicle_data": {
+        "mode": "manual",
+        "candidates": []
+      },
+      "extensions": [
+        "CH",
+        "SM",
+        "VA"
+      ]
+    },
+    {
+      "country": "UA",
+      "language": "uk",
+      "locale": "uk-UA",
+      "primary_for_language": true,
+      "currency": "UAH",
+      "checkout_currency": null,
+      "vat_standard_bps": 2000,
+      "vat_source": "https://tax.gov.ua/nk/rozdil-v--podatok-na-dodanu-vartist/",
+      "display_date_pattern": "dd.MM.yyyy",
+      "timezone": "Europe/Kyiv",
+      "phone_prefix": "+380",
+      "distance_unit": "km",
+      "address_order": [
+        "street",
+        "number",
+        "postcode",
+        "locality",
+        "region",
+        "country"
+      ],
+      "inspection_reference": {
+        "scope": "UA applicability and frequency depend on vehicle class and use",
+        "first_after_months": null,
+        "repeat_months": null,
+        "source": "https://zakon.rada.gov.ua/laws/show/137-2012-%D0%BF#Text",
+        "automated_deadline": false
+      },
+      "vehicle_data": {
+        "mode": "manual",
+        "candidates": []
+      },
+      "extensions": []
+    },
+    {
+      "country": "PT",
+      "language": "pt",
+      "locale": "pt-PT",
+      "primary_for_language": true,
+      "currency": "EUR",
+      "checkout_currency": "EUR",
+      "vat_standard_bps": 2300,
+      "vat_source": "https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm",
+      "display_date_pattern": "dd/MM/yyyy",
+      "timezone": "Europe/Lisbon",
+      "phone_prefix": "+351",
+      "distance_unit": "km",
+      "address_order": [
+        "street",
+        "number",
+        "postcode",
+        "locality",
+        "region",
+        "country"
+      ],
+      "inspection_reference": {
+        "scope": "EU minimum M1/N1, national and use-specific requirements require review",
+        "first_after_months": 48,
+        "repeat_months": 24,
+        "source": "https://eur-lex.europa.eu/eli/dir/2014/45/oj/eng",
+        "automated_deadline": false
+      },
+      "vehicle_data": {
+        "mode": "manual",
+        "candidates": []
+      },
+      "extensions": [
+        "BR",
+        "AO",
+        "MZ",
+        "CV",
+        "GW",
+        "ST",
+        "TL"
+      ]
+    }
+  ]
+}
