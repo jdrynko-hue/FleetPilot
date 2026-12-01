@@ -7,3 +7,9 @@
 - Daty o skutkach prawnych i stawki dla konkretnej transakcji nie wynikają automatycznie z domyślnego rynku. Brak zatwierdzenia oznacza ręczny termin i zamkniętą bramkę live.
 - Lokalne odtworzenie opiera się na przetestowanej sekwencji połączonego środowiska Fleet–Garage z GitHub Actions. Skrypt uruchamia nowy, odłączony projekt Supabase. Historyczny reset Fleet może działać tylko w takim projekcie.
 - Hostowane QA jest prywatnym stagingiem. Etap 0 wprowadza tam rejestr i dowód jego zawartości. Publikacja wszystkich funkcji aplikacji na staging następuje po Etapach 1–7. Nie używamy prywatnego projektu QA jako kopii do zastąpienia produkcji.
+
+## 2026-12-01 · Etap 1
+
+- Kontrola CI sprawdza stan RLS w katalogu PostgreSQL po odtworzeniu migracji Fleet, Garage, Booking i rynków. Obejmuje tabele zwykłe i partycjonowane w schematach aplikacji. Negatywna próba CI tworzy syntetyczną tabelę i wyłącza RLS na tabeli demonstracyjnej w wycofywanej transakcji.
+- Kontrola katalogu uzupełnia testy polityk i autoryzacji RPC. Migracja wpływająca na schemat stagingu musi znaleźć się na liście odtwarzania, by kontrola objęła jej efekt. Schematy zarządzane przez Supabase mają osobne kontrole i pozostają poza tym zapytaniem.
+- Dziennik zmiany statusu usterki z PR #273 jest częścią odtwarzania lokalnego. Zakres dziennika, macierz wszystkich ról i odtworzenie aktualnej kopii hostowanego QA nadal wymagają oddzielnych dowodów.
