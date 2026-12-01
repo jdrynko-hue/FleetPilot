@@ -31,3 +31,4 @@
 20261202000001_market_registry.sql	supabase/market_staging/markets.sql
 20261202000002_market_demo.sql	supabase/market_staging/demo.sql
 20261202000003_fleet_issue_audit.sql	supabase/security_staging/fleet_issue_audit.sql
+20261202000004_fleet_member_role_audit.sql	supabase/security_staging/fleet_member_role_audit.sql
