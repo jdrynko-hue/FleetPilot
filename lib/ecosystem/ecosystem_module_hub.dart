@@ -92,7 +92,7 @@ class EcosystemModuleHub extends StatelessWidget {
             GarageBookingProfileScreen.forRepository(repository: bookings,
               workspaceId: destination.workspaceId!, country: destination.country,
               directoryBase: AppConfig.bookingDirectoryQaEnabled && destination.country == 'GB'
-                ? Uri.tryParse(AppConfig.qaAuthCallback) : null),
+                ? Uri.base.resolve(Uri.base.path) : null),
         if (destination.canConfigure)
           GarageUiText.get('calendarSettings'): () =>
             GarageCalendarSettingsScreen.forRepository(repository: calendar,
