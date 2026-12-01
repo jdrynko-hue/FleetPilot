@@ -9,7 +9,9 @@ import 'package:fleetpilot/ecosystem/ecosystem_gate.dart';
 
 void main() {
   test('URL accepts only known navigation intents', () {
+    expect(portalEntryFromUri(Uri.parse('https://example.test/?portal=fleet&lang=pl')), PortalEntry.fleet);
     expect(portalEntryFromUri(Uri.parse('https://example.test/?portal=garage')), PortalEntry.garage);
+    expect(portalEntryFromUri(Uri.parse('https://example.test/?portal=customer')), PortalEntry.customer);
     expect(portalEntryFromUri(Uri.parse('https://example.test/?portal=admin')), isNull);
   });
   testWidgets('320px chooser exposes three entries and guest workshop search', (tester) async {
@@ -22,13 +24,33 @@ void main() {
     PortalEntry? selected;
     var searched = false;
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: Padding(
-      padding: const EdgeInsets.all(24), child: PortalEntryPicker(selected: null,
+      padding: const EdgeInsets.all(24), child: PortalEntryPicker(selected: PortalEntry.fleet,
         onSelected: (v) => selected = v, onFindWorkshop: () => searched = true)))));
+    final fleet = find.byKey(const Key('portal_fleet'));
+    final garage = find.byKey(const Key('portal_garage'));
+    expect(tester.widget<Semantics>(fleet).properties.selected, isTrue);
+    expect(tester.widget<Semantics>(garage).properties.selected, isFalse);
+    expect(selected, isNull);
     await tester.tap(find.byKey(const Key('portal_garage')));
     expect(selected, PortalEntry.garage);
     await tester.tap(find.byKey(const Key('portal_find_workshop')));
     expect(searched, isTrue);
     expect(tester.takeException(), isNull);
+  });
+  testWidgets('a Fleet sign-in intent opens Fleet without another choice', (tester) async {
+    EcosystemDestination? opened;
+    await tester.pumpWidget(MaterialApp(home: EcosystemGate(
+      preferredPortal: portalEntryFromUri(Uri.parse('https://example.test/?portal=fleet')),
+      loadAccess: () async => const EcosystemAccess(hasFleet: true, garages: []),
+      signOut: () async {},
+      destinationBuilder: (destination) {
+        opened = destination;
+        return const Scaffold(body: Text('Fleet destination'));
+      },
+    )));
+    await tester.pumpAndSettle();
+    expect(opened?.module, EcosystemModule.fleet);
+    expect(find.text('Fleet destination'), findsOneWidget);
   });
   for (final entry in [PortalEntry.customer, PortalEntry.garage]) {
     testWidgets('$entry never sends a new customer to fleet creation', (tester) async {
