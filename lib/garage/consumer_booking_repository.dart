@@ -29,13 +29,15 @@ enum GarageBookingStatus {
 class GarageBookingProfile {
   const GarageBookingProfile({required this.workspaceId, required this.city,
     required this.timeZone, required this.services, required this.durationMinutes,
-    required this.listed});
+    required this.listed, this.address, this.postcode});
   final String workspaceId;
   final String city;
   final String timeZone;
   final List<String> services;
   final int durationMinutes;
   final bool listed;
+  final String? address;
+  final String? postcode;
 }
 
 class GarageBookingService {
@@ -59,6 +61,9 @@ class GarageBookingWorkshop {
     required this.country,
     required this.timeZone,
     required this.services,
+    this.address,
+    this.postcode,
+    this.distanceMiles,
   });
 
   final String workspaceId;
@@ -67,6 +72,9 @@ class GarageBookingWorkshop {
   final String country;
   final String timeZone;
   final List<String> services;
+  final String? address;
+  final String? postcode;
+  final double? distanceMiles;
 }
 
 class GarageBookingSummary {
@@ -194,6 +202,15 @@ class GarageBookingRepository {
     return value;
   }
 
+  static String? _directoryText(Map row, String key, int maximum) {
+    final value = row[key];
+    if (value == null) return null;
+    if (value is! String || value.trim().isEmpty || value.length > maximum) {
+      throw FormatException('Invalid directory $key');
+    }
+    return value;
+  }
+
   static String? _optionalUid(Map row, String key) {
     final value = row[key];
     if (value == null) return null;
@@ -227,6 +244,10 @@ class GarageBookingRepository {
                 !GarageBookingService.values.contains(code))) {
           throw const FormatException('Invalid workshop services');
         }
+        final miles = row['distance_miles'];
+        if (miles != null && (miles is! num || !miles.isFinite || miles < 0 || miles > 15)) {
+          throw const FormatException('Invalid workshop distance');
+        }
         return GarageBookingWorkshop(
           workspaceId: _uid(row, 'workspace_id'),
           name: _text(row, 'name'),
@@ -234,6 +255,9 @@ class GarageBookingRepository {
           country: _text(row, 'country'),
           timeZone: _text(row, 'time_zone'),
           services: List<String>.unmodifiable(services.cast<String>()),
+          address: _directoryText(row, 'address', 160),
+          postcode: _directoryText(row, 'postcode', 8),
+          distanceMiles: (miles as num?)?.toDouble(),
         );
       });
 
@@ -299,6 +323,22 @@ class GarageBookingRepository {
     return parseWorkshops(raw);
   }
 
+  Future<List<GarageBookingWorkshop>> searchDirectory({
+    String? location, String? service, String? workshopId,
+  }) async {
+    final query = location?.trim();
+    if (query != null && (query.length < 2 || query.length > 80) ||
+        service != null && !GarageBookingService.values.contains(service)) {
+      throw ArgumentError('Invalid workshop search');
+    }
+    final raw = await client.rpc('garage_booking_directory_search', params: {
+      'p_location': query,
+      'p_service': service,
+      'p_workshop': workshopId == null ? null : _id(workshopId),
+    });
+    return parseWorkshops(raw);
+  }
+
   static GarageBookingProfile? parseProfile(Object? raw, String workspaceId) {
     _id(workspaceId);
     if (raw is! List || raw.length > 1) throw const FormatException('Invalid profile rows');
@@ -320,13 +360,16 @@ class GarageBookingRepository {
     }
     return GarageBookingProfile(workspaceId: workspaceId, city: city,
       timeZone: zone, services: List.unmodifiable(services.cast<String>()),
-      durationMinutes: duration, listed: row['listed'] as bool);
+      durationMinutes: duration, listed: row['listed'] as bool,
+      address: _directoryText(row, 'address', 160),
+      postcode: _directoryText(row, 'postcode', 8));
   }
 
-  Future<GarageBookingProfile?> profile(String workspaceId) async {
+  Future<GarageBookingProfile?> profile(String workspaceId, {bool useDirectory = false}) async {
     final id = _id(workspaceId);
     final raw = await _sessionBoundRpc(() => client.rpc(
-      'garage_booking_profile', params: {'p_workspace': id}));
+      useDirectory ? 'garage_booking_directory_profile' : 'garage_booking_profile',
+      params: {'p_workspace': id}));
     return parseProfile(raw, id);
   }
 
@@ -337,6 +380,9 @@ class GarageBookingRepository {
     required List<String> services,
     required int durationMinutes,
     required bool listed,
+    bool useDirectory = false,
+    String? address,
+    String? postcode,
   }) async {
     _requireSignIn();
     _id(workspaceId);
@@ -347,13 +393,16 @@ class GarageBookingRepository {
         !const {30,60,90,120}.contains(durationMinutes)) {
       throw ArgumentError('Invalid workshop booking configuration');
     }
-    final raw = await _sessionBoundRpc(() => client.rpc('garage_booking_configure', params: {
+    final raw = await _sessionBoundRpc(() => client.rpc(
+      useDirectory ? 'garage_booking_directory_save' : 'garage_booking_configure',
+      params: {
       'p_workspace': workspaceId,
       'p_city': city.trim(),
       'p_time_zone': timeZone,
       'p_services': services,
       'p_duration': durationMinutes,
       'p_listed': listed,
+      if (useDirectory) ...{'p_address': address, 'p_postcode': postcode},
     }));
     if (raw != true) throw const FormatException('Workshop opt-in not confirmed');
     return true;

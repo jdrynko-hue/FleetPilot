@@ -20,6 +20,13 @@ class AppConfig {
   static bool get bookingRecoveryQaEnabled => bookingRecoveryEnabledFor(supabaseUrl,
       qa: _ecosystemRequested, recovery: _bookingRecoveryRequested);
 
+  static const _bookingDirectoryRequested =
+      bool.fromEnvironment('FLOTARYX_BOOKING_DIRECTORY_QA');
+  static bool bookingDirectoryEnabledFor(String url, {bool qa = false,
+      bool directory = false}) => qa && directory && isEcosystemQaBackend(url);
+  static bool get bookingDirectoryQaEnabled => bookingDirectoryEnabledFor(supabaseUrl,
+      qa: _ecosystemRequested, directory: _bookingDirectoryRequested);
+
   // Production is a separate explicit build opt-in after backend installation.
   // Neither flag can connect the ecosystem to an arbitrary backend.
   static const _productionRequested =

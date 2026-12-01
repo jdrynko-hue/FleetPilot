@@ -1,0 +1,33 @@
+final _workspaceId = RegExp(
+  r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-'
+  r'[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+);
+
+bool isPilotWorkshopPostcode(String postcode) =>
+    RegExp(r'^LU[1-7][0-9][A-Z]{2}$')
+        .hasMatch(postcode.replaceAll(RegExp(r'\s+'), '').toUpperCase());
+
+String? bookingWorkshopFromUri(Uri uri) {
+  if (uri.queryParameters['portal'] != 'search') return null;
+  final id = uri.queryParameters['workshop'];
+  return id != null && _workspaceId.hasMatch(id) ? id : null;
+}
+
+Uri? workshopBookingLink(Uri base, String workspaceId) {
+  if (base.scheme != 'https' || !base.host.endsWith('.chatgpt.site') ||
+      base.port != 443 || base.userInfo.isNotEmpty || base.hasQuery || base.hasFragment ||
+      !const {'/app/', '/booking-recovery-qa/'}.contains(base.path) ||
+      !_workspaceId.hasMatch(workspaceId)) {
+    return null;
+  }
+  return base.replace(queryParameters: {'portal': 'search', 'workshop': workspaceId});
+}
+
+Uri? workshopDirections({String? address, String? postcode, required String city}) {
+  if (address == null || postcode == null) return null;
+  return Uri.https('www.google.com', '/maps/dir/', {
+    'api': '1',
+    'destination': '$address, $city, $postcode, UK',
+    'travelmode': 'driving',
+  });
+}

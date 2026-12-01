@@ -11,6 +11,7 @@ import 'login_screen.dart';
 import 'portal_entry.dart';
 import '../garage/consumer_booking_screen.dart';
 import '../garage/consumer_booking_repository.dart';
+import '../garage/booking_directory_links.dart';
 import 'password_recovery_screen.dart';
 import 'auth_link_error_screen.dart';
 import 'auth_redirect_error.dart';
@@ -45,6 +46,9 @@ class _AuthGateState extends State<AuthGate> {
     super.initState();
     _user = _repository.currentUser;
     _portal = portalEntryFromUri(Uri.base);
+    if (AppConfig.bookingDirectoryQaEnabled) {
+      _bookingWorkshopId = bookingWorkshopFromUri(Uri.base);
+    }
     _authLinkError = widget.authLinkErrorOnLaunch || hasAuthRedirectError(Uri.base);
     // The redirect may be consumed during Supabase.initialize, before the
     // listener is attached. Preserve the explicit URL recovery marker.
@@ -82,6 +86,8 @@ class _AuthGateState extends State<AuthGate> {
     Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) =>
       GarageBookingSearchScreen(search: repository.findWorkshops,
         submit: repository.request,
+        directorySearch: AppConfig.bookingDirectoryQaEnabled ? repository.searchDirectory : null,
+        initialWorkshopId: AppConfig.bookingDirectoryQaEnabled ? _bookingWorkshopId : null,
         onWorkshopSelected: (workspaceId, city) {
           _bookingWorkshopId = workspaceId;
           _bookingCity = city;
