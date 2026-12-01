@@ -141,6 +141,26 @@ test('GBP, PLN and EUR never enable IP-based currency conversion', async () => {
     assert.equal(postedForm.get('adaptive_pricing[enabled]'), 'false');
   }
 });
+test('current hosted subscription checkout leaves methods to Stripe', async () => {
+  const { response } = await checkout();
+  assert.equal(response.status, 200);
+  assert.equal(postedForm.get('mode'), 'subscription');
+  assert.equal(postedForm.has('ui_mode'), false);
+  assert.equal([...postedForm.keys()].some(key => key.startsWith('payment_method_')), false);
+  for (const [key, value] of [['success_url', 'success'], ['cancel_url', 'cancel']]) {
+    const url = new URL(postedForm.get(key));
+    assert.equal(url.origin, 'https://flotaryx.com');
+    assert.equal(url.pathname, '/app/');
+    assert.equal(url.searchParams.get('billing'), value);
+  }
+});
+test('selector languages do not grant checkout in unsupported company countries', async () => {
+  for (const country of ['CZ', 'HU', 'RO', 'UA']) {
+    const { response } = await checkout({}, { country });
+    assert.equal(response.status, 409);
+    assert.equal(postedForm, null);
+  }
+});
 test('backwards-compatible request defaults to non-VAT registration', async () => {
   const { response } = await checkout();
   assert.equal(response.status, 200);
