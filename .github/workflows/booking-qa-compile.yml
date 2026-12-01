@@ -6,6 +6,7 @@ on:
       - '.github/workflows/booking-qa-compile.yml'
       - 'tools/prepare_booking_qa.py'
       - 'tests/booking_qa_build_test.py'
+      - 'lib/garage/booking_directory_links.dart'
   workflow_dispatch:
 
 permissions:
@@ -42,6 +43,7 @@ jobs:
             --base-href /booking-recovery-qa/
             --dart-define=FLOTARYX_ECOSYSTEM_QA=true
             --dart-define=FLOTARYX_BOOKING_RECOVERY_QA=true
+            --dart-define=FLOTARYX_BOOKING_DIRECTORY_QA=true
             --dart-define=SUPABASE_URL=https://fyestmquqvkdebxxbcky.supabase.co
             --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_build_check_only
           )

@@ -50,7 +50,7 @@ class EcosystemModuleHub extends StatelessWidget {
     if (customer) {
       Widget search({VoidCallback? onViewBookings}) => GarageBookingSearchScreen.forRepository(
         bookings, initialCity: customerCity, initialWorkshopId: customerWorkshopId,
-        onViewBookings: onViewBookings);
+        onViewBookings: onViewBookings, useDirectory: AppConfig.bookingDirectoryEnabled);
       return CustomerPortal(searchFirst: customerSearchFirst,
         searchPage: (_, showBookings) => search(onViewBookings: showBookings), pages: [
         (_) => search(),
@@ -90,7 +90,9 @@ class EcosystemModuleHub extends StatelessWidget {
         if (destination.canConfigure)
           GarageUiText.get('bookingProfile'): () =>
             GarageBookingProfileScreen.forRepository(repository: bookings,
-              workspaceId: destination.workspaceId!, country: destination.country),
+              workspaceId: destination.workspaceId!, country: destination.country,
+              directoryBase: AppConfig.bookingDirectoryEnabled && destination.country == 'GB'
+                ? Uri.base.resolve(Uri.base.path) : null),
         if (destination.canConfigure)
           GarageUiText.get('calendarSettings'): () =>
             GarageCalendarSettingsScreen.forRepository(repository: calendar,

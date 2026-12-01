@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show listEquals;
+import 'package:url_launcher/url_launcher.dart';
+import '../auth/auth_ui_text.dart';
 import '../auth/billing_markets.dart';
 import '../core/localization.dart';
 
@@ -10,8 +12,12 @@ import 'booking_local_start.dart';
 import 'garage_ui_text.dart';
 import 'booking_request_review.dart';
 import 'booking_recovery_journal.dart';
+import 'booking_directory_links.dart';
 
 typedef BookingSearch = Future<List<GarageBookingWorkshop>> Function({String? city});
+typedef BookingDirectorySearch = Future<List<GarageBookingWorkshop>> Function({
+  String? location, String? service, String? workshopId,
+});
 typedef BookingSubmit = Future<String> Function({
   required String workspaceId, required String customerName,
   required String vehicleMake, required String vehicleModel,
@@ -29,20 +35,22 @@ class GarageBookingSearchScreen extends StatefulWidget {
     required this.search, required this.submit,
     this.pickTime = pickBookingTime, this.beforeRequest, this.onWorkshopSelected,
     this.initialCity, this.initialWorkshopId, this.onViewBookings, super.key,
-    this.pendingRequests, this.resolveRequest,
+    this.pendingRequests, this.resolveRequest, this.directorySearch,
   });
 
   factory GarageBookingSearchScreen.forRepository(
     GarageBookingRepository repository, {Key? key, String? initialCity, String? initialWorkshopId,
-      VoidCallback? onViewBookings}) =>
+      VoidCallback? onViewBookings, bool useDirectory = false}) =>
       GarageBookingSearchScreen(
         key: key, initialCity: initialCity, initialWorkshopId: initialWorkshopId,
         onViewBookings: onViewBookings, search: repository.findWorkshops,
         submit: repository.request,
+        directorySearch: useDirectory ? repository.searchDirectory : null,
         pendingRequests: repository.recoveryJournal == null ? null : repository.pendingRequests,
         resolveRequest: repository.recoveryJournal == null ? null : repository.resolvePendingRequest);
 
   final BookingSearch search;
+  final BookingDirectorySearch? directorySearch;
   final BookingSubmit submit;
   final BookingTimePicker pickTime;
   final Future<bool> Function()? beforeRequest;
@@ -63,6 +71,7 @@ class _GarageBookingSearchState extends State<GarageBookingSearchScreen> {
   List<GarageBookingWorkshop> _shops = const [];
   String _serviceFilter = '';
   String _countryFilter = '';
+  bool _showSearchFields = true;
   bool _searched = false;
   int _scope = 0;
   bool _busy = false;
@@ -100,12 +109,15 @@ class _GarageBookingSearchState extends State<GarageBookingSearchScreen> {
   }
 
   void _restoreInitialIntent() {
+    _showSearchFields = widget.directorySearch == null || widget.initialWorkshopId == null;
     final city = widget.initialCity?.trim();
     if (city != null && city.length <= 80) _city.text = city;
     if (widget.initialWorkshopId != null) {
       final generation = _generation;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && generation == _generation) _search();
+        if (mounted && generation == _generation) {
+          _search(workshopId: widget.initialWorkshopId);
+        }
       });
     }
   }
@@ -114,6 +126,7 @@ class _GarageBookingSearchState extends State<GarageBookingSearchScreen> {
   void didUpdateWidget(covariant GarageBookingSearchScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.search != widget.search ||
+        oldWidget.directorySearch != widget.directorySearch ||
         oldWidget.submit != widget.submit ||
         oldWidget.pickTime != widget.pickTime ||
         oldWidget.beforeRequest != widget.beforeRequest ||
@@ -151,7 +164,7 @@ class _GarageBookingSearchState extends State<GarageBookingSearchScreen> {
     super.dispose();
   }
 
-  Future<void> _search() async {
+  Future<void> _search({String? workshopId}) async {
     if (!mounted || _busy || _resolving) return;
     final city = _city.text.trim();
     if (city.isNotEmpty && city.length < 2) {
@@ -164,9 +177,14 @@ class _GarageBookingSearchState extends State<GarageBookingSearchScreen> {
     final gen = ++_generation;
     _opening = false;
     final search = widget.search;
+    final directorySearch = widget.directorySearch;
     setState(() { _busy = true; _shops = const []; _searched = false; _error = null; });
     try {
-      final result = await search(city: city.isEmpty ? null : city);
+      final location = city.isEmpty ? null : city;
+      final result = directorySearch == null
+          ? await search(city: location)
+          : await directorySearch(location: location, workshopId: workshopId,
+              service: _serviceFilter.isEmpty ? null : _serviceFilter);
       if (!mounted || gen != _generation) return;
       setState(() {
         // The guest selection is navigation intent only. Re-query public
@@ -191,6 +209,17 @@ class _GarageBookingSearchState extends State<GarageBookingSearchScreen> {
     } finally {
       if (mounted && gen == _generation) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _directions(Uri uri) async {
+    try {
+      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+    } catch (_) {
+      // The user can retry from the same card.
+    }
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(authText('Could not open Google Maps.', 'Nie udało się otworzyć Map Google.')),
+    ));
   }
 
   Future<void> _open(GarageBookingWorkshop shop) async {
@@ -222,7 +251,7 @@ class _GarageBookingSearchState extends State<GarageBookingSearchScreen> {
       if (result == BookingRequestExit.bookings && viewBookings != null) {
         viewBookings();
       } else {
-        await _search();
+        await _search(workshopId: _showSearchFields ? null : widget.initialWorkshopId);
       }
     } catch (_) {
       if (mounted && generation == _generation) {
@@ -303,36 +332,54 @@ class _GarageBookingSearchState extends State<GarageBookingSearchScreen> {
         ..._recoveryWidgets(),
         Text(GarageUiText.get('bookingSearchHint'),
             key: const Key('booking_not_guaranteed')),
-        const SizedBox(height: 16),
-        TextField(key: const Key('booking_search_city'),
-          controller: _city, maxLength: 80,
-          onSubmitted: (_) => _search(),
-          decoration: InputDecoration(
-            border: const OutlineInputBorder(),
-            labelText: GarageUiText.get('bookingSearchCity'))),
-        KeyedSubtree(key: ValueKey(_scope), child: DropdownButtonFormField<String>(
-          key: const Key('booking_search_service'),
-          initialValue: _serviceFilter,
-          isExpanded: true,
-          decoration: InputDecoration(border: const OutlineInputBorder(),
-            labelText: GarageUiText.get('bookingSearchService')),
-          items: [
-            DropdownMenuItem(value: '', child: Text(
-              GarageUiText.get('bookingSearchAllServices'), overflow: TextOverflow.ellipsis)),
-            for (final code in GarageBookingService.values)
-              DropdownMenuItem(value: code, child: Text(
-                bookingServiceLabel(code), overflow: TextOverflow.ellipsis)),
-          ],
-          onChanged: _busy ? null : (value) => setState(() => _serviceFilter = value ?? ''),
-        )),
-        const SizedBox(height: 12),
-        FilledButton(key: const Key('booking_search_submit'),
-          onPressed: _busy || _resolving ? null : _search,
-          child: Text(GarageUiText.get('bookingSearchAction'))),
+        if (!_showSearchFields)
+          TextButton(
+            onPressed: () => setState(() => _showSearchFields = true),
+            child: Text(authText('Search other workshops', 'Szukaj innych warsztatów')),
+          ),
+        if (_showSearchFields) ...[
+          if (widget.directorySearch != null)
+            Text(authText(
+              'Postcode coverage: LU1–LU7. Distances are approximate and measured between postcode districts.',
+              'Obsługiwane kody: LU1–LU7. Odległości są przybliżone i liczone między rejonami kodów pocztowych.',
+            )),
+          const SizedBox(height: 16),
+          TextField(key: const Key('booking_search_city'),
+            controller: _city, maxLength: 80,
+            onSubmitted: (_) => _search(),
+            decoration: InputDecoration(
+              border: const OutlineInputBorder(),
+              labelText: widget.directorySearch == null
+                  ? GarageUiText.get('bookingSearchCity')
+                  : authText('Town or postcode', 'Miasto lub kod pocztowy'))),
+          KeyedSubtree(key: ValueKey(_scope), child: DropdownButtonFormField<String>(
+            key: const Key('booking_search_service'),
+            initialValue: _serviceFilter,
+            isExpanded: true,
+            decoration: InputDecoration(border: const OutlineInputBorder(),
+              labelText: GarageUiText.get('bookingSearchService')),
+            items: [
+              DropdownMenuItem(value: '', child: Text(
+                GarageUiText.get('bookingSearchAllServices'), overflow: TextOverflow.ellipsis)),
+              for (final code in GarageBookingService.values)
+                DropdownMenuItem(value: code, child: Text(
+                  bookingServiceLabel(code), overflow: TextOverflow.ellipsis)),
+            ],
+            onChanged: _busy ? null : (value) {
+              final refresh = _searched && widget.directorySearch != null;
+              setState(() => _serviceFilter = value ?? '');
+              if (refresh) _search();
+            },
+          )),
+          const SizedBox(height: 12),
+          FilledButton(key: const Key('booking_search_submit'),
+            onPressed: _busy || _resolving ? null : _search,
+            child: Text(GarageUiText.get('bookingSearchAction'))),
+        ],
         if (_busy) const Center(child: CircularProgressIndicator()),
         if (_error != null) Text(GarageUiText.get(_error!),
           key: const Key('booking_search_error')),
-        if (_searched && _shops.isNotEmpty) ...[
+        if (_showSearchFields && _searched && _shops.isNotEmpty) ...[
           Text(GarageUiText.get('bookingSearchLimitHint'),
             key: const Key('booking_search_limit_hint')),
           const SizedBox(height: 12),
@@ -370,12 +417,30 @@ class _GarageBookingSearchState extends State<GarageBookingSearchScreen> {
               children: [
                 Text(shop.name, style: Theme.of(context).textTheme.titleMedium),
                 Text('${shop.city}, ${shop.country}'),
+                if (shop.address != null && shop.postcode != null)
+                  Text('${shop.address}, ${shop.postcode}'),
+                if (shop.distanceMiles == 0)
+                  Text(authText('Same postcode district', 'Ten sam rejon pocztowy'))
+                else if (shop.distanceMiles != null)
+                  Text(authText(
+                    'Approx. ${shop.distanceMiles} mi',
+                    'Około ${shop.distanceMiles} mil',
+                  )),
                 Text(shop.services.map((service) => bookingServiceLabel(service)).join(', ')),
                 Text(GarageUiText.format('bookingWorkshopZone', {'zone': shop.timeZone})),
                 OutlinedButton(key: Key('booking_open_${shop.workspaceId}'),
                   onPressed: _busy || _opening || _resolving || _recoveryBlocked
                     ? null : () => _open(shop),
                   child: Text(GarageUiText.get('bookingRequestTime'))),
+                if (workshopDirections(
+                    address: shop.address, postcode: shop.postcode, city: shop.city)
+                    case final directions?)
+                  TextButton.icon(
+                    key: Key('booking_directions_${shop.workspaceId}'),
+                    onPressed: () => _directions(directions),
+                    icon: const Icon(Icons.directions_outlined),
+                    label: Text(authText('Get directions', 'Wyznacz trasę')),
+                  ),
               ]),
           ),
         ),

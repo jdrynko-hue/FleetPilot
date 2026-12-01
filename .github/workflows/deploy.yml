@@ -24,13 +24,27 @@ jobs:
     # Ref and explicit approval are both required; do not run from PR or tags.
     if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirm_release == 'PUBLISH-FLOTARYX' }}
     runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: https://wqhymmtiawfwjikdaujo.supabase.co
+      SUPABASE_PUBLISHABLE_KEY: sb_publishable_j638npcsGiRpQqYbVoz1Rg_qo4vA6tt
 
     steps:
       - uses: actions/checkout@v4
 
+      - name: Verify production Booking directory API before publishing
+        run: |
+          curl --fail --silent --show-error --retry 3 \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            -H 'Content-Type: application/json' \
+            --data '{"p_location":"LU5"}' \
+            "$SUPABASE_URL/rest/v1/rpc/garage_booking_directory_search" \
+            -o "$RUNNER_TEMP/booking-directory-api.json"
+          jq -e 'type == "array"' "$RUNNER_TEMP/booking-directory-api.json" >/dev/null
+
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: '3.50.1'
 
       - name: Create web files
         run: flutter create --platforms=web --project-name fleetpilot .
@@ -48,9 +62,10 @@ jobs:
           flutter build web
           --release
           --base-href "/app/"
-          --dart-define=SUPABASE_URL=https://wqhymmtiawfwjikdaujo.supabase.co
+          --dart-define=SUPABASE_URL="$SUPABASE_URL"
           --dart-define=FLOTARYX_ECOSYSTEM_PRODUCTION=true
-          --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_j638npcsGiRpQqYbVoz1Rg_qo4vA6tt
+          --dart-define=FLOTARYX_BOOKING_DIRECTORY_PRODUCTION=true
+          --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
 
       - name: Assemble and validate public site
         shell: bash
@@ -101,15 +116,17 @@ jobs:
           base="https://flotaryx.com"
           curl --fail --silent --show-error --location --retry 8 \
             --retry-delay 10 --retry-all-errors \
-            "$base/" -o /tmp/flotaryx-home.html
+            "$base/?release=$GITHUB_SHA" -o /tmp/flotaryx-home.html
           grep -Fq 'Flotaryx' /tmp/flotaryx-home.html
+          grep -Fq 'id="booking-search-link"' /tmp/flotaryx-home.html
           curl --fail --silent --show-error --location --retry 8 \
             --retry-delay 10 --retry-all-errors \
-            "$base/app/" -o /tmp/flotaryx-app.html
+            "$base/app/?release=$GITHUB_SHA" -o /tmp/flotaryx-app.html
           grep -Fq '<base href="/app/">' /tmp/flotaryx-app.html
           grep -Fq 'flutter_bootstrap.js' /tmp/flotaryx-app.html
           for asset in flutter_bootstrap.js main.dart.js; do
             curl --fail --silent --show-error --location --retry 8 \
               --retry-delay 10 --retry-all-errors \
-              "$base/app/$asset" -o /dev/null
+              "$base/app/$asset?release=$GITHUB_SHA" -o "/tmp/$asset"
           done
+          grep -Fq 'garage_booking_directory_search' /tmp/main.dart.js

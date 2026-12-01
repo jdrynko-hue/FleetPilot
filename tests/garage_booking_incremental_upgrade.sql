@@ -197,3 +197,4 @@ DO $$ BEGIN
 END $$;
 
 SELECT 'Incremental booking upgrade preserves data, replay and isolation: PASS' AS result;
+\ir garage_booking_directory_qa.sql
