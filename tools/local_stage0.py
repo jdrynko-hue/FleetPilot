@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import tomllib
 
 from generate_market_registry import ROOT, read_config, market_sql, demo_sql
 
@@ -46,6 +47,23 @@ def prepare(output):
     return output, len(sources)
 
 
+def disable_email_confirmation(config):
+    header = re.search(r'^\[auth\.email\][^\n]*\n', config, flags=re.MULTILINE)
+    if header is None:
+        raise ValueError('Missing disposable Auth email section')
+    remainder = config[header.end():]
+    next_section = re.search(r'^\[', remainder, flags=re.MULTILINE)
+    end = next_section.start() if next_section else len(remainder)
+    email, count = re.subn(
+        r'^(enable_confirmations[ \t]*=[ \t]*)(true|false)([ \t]*(?:#[^\n]*)?)$',
+        r'\g<1>false\3', remainder[:end], flags=re.MULTILINE,
+    )
+    updated = config[:header.end()] + email + remainder[end:]
+    if count != 1 or tomllib.loads(updated)['auth']['email']['enable_confirmations'] is not False:
+        raise ValueError('Could not confirm the disposable Auth email configuration')
+    return updated
+
+
 def start(output):
     supabase = shutil.which('supabase')
     docker = shutil.which('docker')
@@ -56,12 +74,8 @@ def start(output):
         raise ValueError(f'Expected Supabase CLI {CLI_VERSION}, got {version}')
     subprocess.run([supabase, 'init', '--yes'], cwd=output, check=True)
     config_path = output / 'supabase/config.toml'
-    config = config_path.read_text(encoding='utf-8')
-    updated, count = re.subn(r'^enable_confirmations = (true|false)$',
-                             'enable_confirmations = false', config, flags=re.MULTILINE)
-    if count != 1:
-        raise ValueError('Could not confirm the disposable Auth configuration')
-    config_path.write_text(updated, encoding='utf-8')
+    config_path.write_text(disable_email_confirmation(config_path.read_text(encoding='utf-8')),
+                           encoding='utf-8')
     subprocess.run([supabase, 'start', '-x', 'studio,analytics,imgproxy'], cwd=output, check=True,
                    stdout=subprocess.DEVNULL)
     print('Local Supabase is running at http://127.0.0.1:54321.')

@@ -12,6 +12,7 @@ on:
       - 'supabase/market_staging/**'
       - 'test/market_registry_test.dart'
       - 'tests/market_stage0*.sql'
+      - 'tests/local_stage0_test.py'
       - 'tools/generate_market_registry.py'
       - 'tools/local_stage0.py'
       - '.github/workflows/market-stage0.yml'
@@ -32,7 +33,9 @@ jobs:
         with:
           version: 2.120.0
       - name: Verify market data and selector parity
-        run: python3 -B tools/generate_market_registry.py --check
+        run: |
+          python3 -B tools/generate_market_registry.py --check
+          python3 -B tests/local_stage0_test.py
       - name: Replay Fleet, Garage, Booking and market migrations in isolated Supabase
         run: python3 -B tools/local_stage0.py --output "$LOCAL_STAGE0_DIR"
       - name: Verify the 12-market matrix, access boundaries and local trial
