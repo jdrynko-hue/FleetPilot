@@ -1,7 +1,21 @@
 import 'package:flutter/material.dart';
 import '../garage/garage_ui_text.dart';
 
-enum PortalEntry { fleet, garage, customer }
+enum PortalEntry {
+  fleet(Icons.local_shipping_outlined),
+  garage(Icons.build_outlined),
+  customer(Icons.calendar_month_outlined);
+
+  const PortalEntry(this.icon);
+
+  final IconData icon;
+
+  String get label => switch (this) {
+    PortalEntry.fleet => 'Flotaryx Fleet',
+    PortalEntry.garage => 'Flotaryx Garage',
+    PortalEntry.customer => GarageUiText.get('myBookings'),
+  };
+}
 
 PortalEntry? portalEntryFromUri(Uri uri) => switch (uri.queryParameters['portal']) {
   'fleet' => PortalEntry.fleet,
@@ -19,30 +33,70 @@ class PortalEntryPicker extends StatelessWidget {
   final VoidCallback? onFindWorkshop;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text(GarageUiText.get('chooseModule')),
-      const SizedBox(height: 8),
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final entry in PortalEntry.values)
-          ChoiceChip(key: Key('portal_${entry.name}'),
-            label: Text(switch (entry) {
-              PortalEntry.fleet => 'Flotaryx Fleet',
-              PortalEntry.garage => 'Flotaryx Garage',
-              PortalEntry.customer => GarageUiText.get('myBookings'),
-            }),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    const accent = Color(0xFF143D60);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (selected == null) ...[
+          Text(GarageUiText.get('chooseModule'), style: theme.textTheme.labelLarge),
+          const SizedBox(height: 8),
+        ],
+        for (final entry in PortalEntry.values) ...[
+          Semantics(
+            key: Key('portal_${entry.name}'),
             selected: selected == entry,
-            onSelected: onSelected == null ? null : (_) => onSelected!(entry)),
-      ]),
-      if (onFindWorkshop != null)
-        OutlinedButton.icon(key: const Key('portal_find_workshop'),
-          onPressed: onFindWorkshop, icon: const Icon(Icons.search),
-          label: Text(GarageUiText.get('findWorkshop'))),
-      const SizedBox(height: 12),
-      Text(selected == PortalEntry.garage ? 'Flotaryx Garage' :
-        selected == PortalEntry.customer ? GarageUiText.get('myBookings') :
-        'Flotaryx Fleet', style: Theme.of(context).textTheme.titleMedium),
-    ],
-  );
+            child: Material(
+              color: selected == entry ? const Color(0xFFE8F5F4) : colors.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(
+                  color: selected == entry ? accent : colors.outlineVariant,
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onSelected == null ? null : () => onSelected!(entry),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    child: Row(
+                      children: [
+                        Icon(entry.icon, size: 20, color: accent),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(entry.label, style: theme.textTheme.titleSmall),
+                        ),
+                        Icon(
+                          selected == entry
+                              ? Icons.check_circle
+                              : Icons.radio_button_unchecked,
+                          size: 18,
+                          color: selected == entry ? accent : colors.outline,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+        ],
+        if (onFindWorkshop != null)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              key: const Key('portal_find_workshop'),
+              onPressed: onFindWorkshop,
+              icon: const Icon(Icons.search),
+              label: Text(GarageUiText.get('findWorkshop')),
+            ),
+          ),
+      ],
+    );
+  }
 }

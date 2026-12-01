@@ -712,10 +712,10 @@ class _BillingScreenState extends State<BillingScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${_t('Included vehicles:', 'Pojazdy w cenie:')} ${selected.included}',
+                        '${_t('Vehicles included in the plan price:', 'Pojazdy wliczone w cenę planu:')} ${selected.included}',
                       ),
                       Text(
-                        '${_t('Maximum vehicles:', 'Maksymalna liczba:')} ${selected.maximum}',
+                        '${_t('Maximum vehicles in this plan:', 'Maksymalna liczba pojazdów w planie:')} ${selected.maximum}',
                       ),
                       if (selected.extra > 0)
                         Text(

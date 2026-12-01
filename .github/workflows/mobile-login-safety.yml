@@ -23,23 +23,24 @@ permissions:
 
 jobs:
   landing-mobile:
-    # Playwright 1.56.1 supports this image; ubuntu-latest moved to 26.04.
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - run: python3 -m unittest discover -s tests -p mobile_login_nav_test.py -v
-      - uses: actions/setup-node@v4
         with:
-          node-version: '22'
-      - name: Install isolated pinned browser test dependencies
-        run: |
-          npm install --no-save --no-package-lock --ignore-scripts playwright@1.56.1
-          npx playwright install --with-deps chromium webkit
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -p mobile_login_nav_test.py -v
       - name: Verify mobile portal geometry and translated accessible names
-        env:
-          MOBILE_SCREENSHOT_DIR: ${{ runner.temp }}/mobile-portal-screens
-        run: node tests/mobile_login_nav_browser.mjs
+        # Match the npm package to the browsers and dependencies in the image.
+        run: |
+          mkdir -p "$RUNNER_TEMP/mobile-portal-screens"
+          docker run --rm --ipc=host \
+            --volume "$GITHUB_WORKSPACE:/site" --workdir /site \
+            --volume "$RUNNER_TEMP/mobile-portal-screens:/screens" \
+            --env MOBILE_SCREENSHOT_DIR=/screens \
+            mcr.microsoft.com/playwright:v1.56.1-noble \
+            sh -ec 'npm install --no-save --no-package-lock --ignore-scripts playwright@1.56.1 &&
+              node tests/mobile_login_nav_browser.mjs'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

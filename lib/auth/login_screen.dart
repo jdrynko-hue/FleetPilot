@@ -53,7 +53,7 @@ class _LoginScreenState extends State<LoginScreen> {
           locale: _language,
           portal: widget.portal?.name,
         );
-                if (!signedIn && mounted) {
+        if (!signedIn && mounted) {
           await showDialog<void>(
             context: context,
             builder: (context) => AlertDialog(
@@ -102,16 +102,27 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final portal = AppConfig.ecosystemEnabled ? widget.portal : null;
+    final action = tr(_registerMode ? 'create_account' : 'sign_in');
     return Scaffold(
+      backgroundColor: const Color(0xFFF0F6F9),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
+              constraints: const BoxConstraints(maxWidth: 496),
               child: Card(
+                color: Colors.white,
+                elevation: 4,
+                shadowColor: const Color(0x25102B45),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(26),
+                  side: const BorderSide(color: Color(0xFFDCE7EF)),
+                ),
                 child: Padding(
-                  padding: const EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(22),
                   child: Form(
                     key: _formKey,
                     child: Column(
@@ -131,9 +142,10 @@ class _LoginScreenState extends State<LoginScreen> {
                             Expanded(
                               child: Text(
                                 'Flotaryx',
-                                style: Theme.of(
-                                  context,
-                                ).textTheme.headlineMedium,
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: const Color(0xFF102B45),
+                                ),
                               ),
                             ),
                             PopupMenuButton<String>(
@@ -152,21 +164,27 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 16),
+                        Text(
+                          portal == null ? action : '$action · ${portal.label}',
+                          key: const Key('auth_destination_heading'),
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            color: const Color(0xFF102B45),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
                         if (AppConfig.ecosystemEnabled)
                           PortalEntryPicker(selected: widget.portal,
                             onSelected: _busy ? null : widget.onPortalChanged,
                             onFindWorkshop: _busy ? null : widget.onFindWorkshop),
-                        if (!AppConfig.ecosystemEnabled || _registerMode)
-                        Text(
-                          _registerMode
-                              ? tr('create_account')
-                              : tr('sign_in_subtitle'),
-                        ),
-                        const SizedBox(height: 24),
+                        if (!AppConfig.ecosystemEnabled && !_registerMode)
+                          Text(tr('sign_in_subtitle')),
+                        const SizedBox(height: 12),
                         TextFormField(
                           controller: _email,
                           keyboardType: TextInputType.emailAddress,
+                          textInputAction: TextInputAction.next,
                           autocorrect: false,
                           decoration: InputDecoration(
                             labelText: tr('email'),
@@ -186,6 +204,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         TextFormField(
                           controller: _password,
                           obscureText: _obscurePassword,
+                          textInputAction: TextInputAction.done,
+                          onFieldSubmitted: (_) => _submit(),
                           decoration: InputDecoration(
                             labelText: tr('password'),
                             prefixIcon: const Icon(Icons.lock_outline),
@@ -212,6 +232,10 @@ class _LoginScreenState extends State<LoginScreen> {
                         const SizedBox(height: 20),
                         FilledButton(
                           onPressed: _busy ? null : _submit,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF143D60),
+                            foregroundColor: Colors.white,
+                          ),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             child: _busy
@@ -222,11 +246,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       strokeWidth: 2,
                                     ),
                                   )
-                                : Text(
-                                    _registerMode
-                                        ? tr('create_account')
-                                        : tr('sign_in'),
-                                  ),
+                                : Text(action),
                           ),
                         ),
                         const SizedBox(height: 8),
