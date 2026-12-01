@@ -222,7 +222,7 @@ class _ProfileState extends State<GarageBookingProfileScreen> {
                 decoration: InputDecoration(
                   labelText: authText('Workshop postcode', 'Kod pocztowy warsztatu'),
                   helperText: authText('Visible when listed. Pilot districts LU1–LU7.',
-                    'Widoczny po publikacji profilu. Obszar QA: LU1–LU7.'))),
+                    'Widoczny po publikacji profilu. Obszar pilotażu: LU1–LU7.'))),
               if (_savedListed && _savedHasAddress)
                 if (widget.bookingLink case final link?)
                   OutlinedButton.icon(

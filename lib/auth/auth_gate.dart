@@ -46,7 +46,7 @@ class _AuthGateState extends State<AuthGate> {
     super.initState();
     _user = _repository.currentUser;
     _portal = portalEntryFromUri(Uri.base);
-    if (AppConfig.bookingDirectoryQaEnabled) {
+    if (AppConfig.bookingDirectoryEnabled) {
       _bookingWorkshopId = bookingWorkshopFromUri(Uri.base);
     }
     _authLinkError = widget.authLinkErrorOnLaunch || hasAuthRedirectError(Uri.base);
@@ -86,8 +86,8 @@ class _AuthGateState extends State<AuthGate> {
     Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) =>
       GarageBookingSearchScreen(search: repository.findWorkshops,
         submit: repository.request,
-        directorySearch: AppConfig.bookingDirectoryQaEnabled ? repository.searchDirectory : null,
-        initialWorkshopId: AppConfig.bookingDirectoryQaEnabled ? _bookingWorkshopId : null,
+        directorySearch: AppConfig.bookingDirectoryEnabled ? repository.searchDirectory : null,
+        initialWorkshopId: AppConfig.bookingDirectoryEnabled ? _bookingWorkshopId : null,
         onWorkshopSelected: (workspaceId, city) {
           _bookingWorkshopId = workspaceId;
           _bookingCity = city;

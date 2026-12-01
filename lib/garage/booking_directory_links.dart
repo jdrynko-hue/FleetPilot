@@ -14,9 +14,11 @@ String? bookingWorkshopFromUri(Uri uri) {
 }
 
 Uri? workshopBookingLink(Uri base, String workspaceId) {
-  if (base.scheme != 'https' || !base.host.endsWith('.chatgpt.site') ||
+  final production = base.host == 'flotaryx.com' && base.path == '/app/';
+  final preview = base.host.endsWith('.chatgpt.site') &&
+      const {'/app/', '/booking-recovery-qa/'}.contains(base.path);
+  if (base.scheme != 'https' || (!production && !preview) ||
       base.port != 443 || base.userInfo.isNotEmpty || base.hasQuery || base.hasFragment ||
-      !const {'/app/', '/booking-recovery-qa/'}.contains(base.path) ||
       !_workspaceId.hasMatch(workspaceId)) {
     return null;
   }

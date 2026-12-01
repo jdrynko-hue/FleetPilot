@@ -8,13 +8,22 @@ import 'package:flutter_test/flutter_test.dart';
 const workshopId = '708999aa-0000-4000-8000-000000000001';
 
 void main() {
-  test('pilot directory is scoped to the opted-in QA backend', () {
+  test('pilot directory is scoped to each explicitly opted-in backend', () {
     const qa = 'https://fyestmquqvkdebxxbcky.supabase.co';
+    const production = 'https://wqhymmtiawfwjikdaujo.supabase.co';
     expect(AppConfig.bookingDirectoryEnabledFor(qa, qa: true), isFalse);
     expect(AppConfig.bookingDirectoryEnabledFor(qa, directory: true), isFalse);
     expect(AppConfig.bookingDirectoryEnabledFor(qa, qa: true, directory: true), isTrue);
-    expect(AppConfig.bookingDirectoryEnabledFor('https://wqhymmtiawfwjikdaujo.supabase.co',
+    expect(AppConfig.bookingDirectoryEnabledFor(production,
       qa: true, directory: true), isFalse);
+    expect(AppConfig.bookingDirectoryEnabledFor(qa,
+      production: true, productionDirectory: true), isFalse);
+    expect(AppConfig.bookingDirectoryEnabledFor(production,
+      production: true), isFalse);
+    expect(AppConfig.bookingDirectoryEnabledFor(production,
+      productionDirectory: true), isFalse);
+    expect(AppConfig.bookingDirectoryEnabledFor(production,
+      production: true, productionDirectory: true), isTrue);
     expect(isPilotWorkshopPostcode('lu5 4zz'), isTrue);
     expect(isPilotWorkshopPostcode('SW1A 1AA'), isFalse);
   });
@@ -28,6 +37,10 @@ void main() {
       'portal': 'search', 'workshop': '../../fleet',
     })), isNull);
     expect(workshopBookingLink(Uri.parse('https://example.test/app/'), workshopId), isNull);
+    expect(workshopBookingLink(Uri.parse('https://flotaryx.com/app/'), workshopId)?.toString(),
+      'https://flotaryx.com/app/?portal=search&workshop=$workshopId');
+    expect(workshopBookingLink(Uri.parse('https://flotaryx.com/booking-recovery-qa/'), workshopId), isNull);
+    expect(workshopBookingLink(Uri.parse('https://flotaryx.com.example.test/app/'), workshopId), isNull);
     final map = workshopDirections(address: 'QA & Son, Unit 5', postcode: 'LU5 4ZZ', city: 'Dunstable');
     expect(map?.host, 'www.google.com');
     expect(map?.path, '/maps/dir/');
