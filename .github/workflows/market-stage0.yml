@@ -8,8 +8,11 @@ on:
       - 'lib/core/localization.dart'
       - 'web/index.html'
       - 'web/start/index.html'
+      - 'supabase/**/*.sql'
       - 'supabase/local/**'
-      - 'supabase/market_staging/**'
+      - 'tests/app_table_rls_catalog.sql'
+      - 'tests/qa_fleet_storage_local_tables.sql'
+      - 'tests/qa_driver_rpc_local_schema.sql'
       - 'test/market_registry_test.dart'
       - 'tests/market_stage0*.sql'
       - 'tests/local_stage0_test.py'
@@ -50,6 +53,22 @@ jobs:
           local_db="$(sed -n 's/^DB_URL="\([^"]*\)"$/\1/p' <<<"$status")"
           [[ "$local_db" =~ ^postgresql://[^@]+@127\.0\.0\.1:[0-9]+/postgres$ ]]
           echo "::add-mask::$local_db"
+          without_rls="$(psql "$local_db" -v ON_ERROR_STOP=1 -XAtq -f tests/app_table_rls_catalog.sql)"
+          if [[ -n "$without_rls" ]]; then
+            echo 'Application tables missing RLS:' >&2
+            printf '%s\n' "$without_rls" >&2
+            exit 1
+          fi
+          echo 'All application tables in the disposable replay have RLS.' >> "$GITHUB_STEP_SUMMARY"
+
+          drift="$(psql "$local_db" -v ON_ERROR_STOP=1 -XAtq \
+            -c 'BEGIN' \
+            -c 'CREATE TABLE public.rls_gate_fixture (id integer)' \
+            -c 'ALTER TABLE market_private.demo_scenarios DISABLE ROW LEVEL SECURITY' \
+            -f tests/app_table_rls_catalog.sql \
+            -c 'ROLLBACK')"
+          [[ "$drift" == $'market_private.demo_scenarios\npublic.rls_gate_fixture' ]]
+          echo 'Confirmed the gate detects disabled RLS and new tables without policies.' >> "$GITHUB_STEP_SUMMARY"
           psql "$local_db" -v ON_ERROR_STOP=1 -f tests/market_stage0.sql | tee market-stage0-matrix.txt
           psql "$local_db" -v ON_ERROR_STOP=1 -f tests/market_stage0_trial.sql
           cat market-stage0-matrix.txt >> "$GITHUB_STEP_SUMMARY"
