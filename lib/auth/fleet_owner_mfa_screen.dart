@@ -253,6 +253,13 @@ class _FleetOwnerMfaScreenState extends State<FleetOwnerMfaScreen> {
                       if (id != null) widget.onFleetSelected(id);
                     },
                   ),
+                if (!widget.enrollBackup && (factors?.isNotEmpty ?? false))
+                  ExpansionTile(
+                    title: Text(fleetMfaText('fleet_mfa_recovery_help')),
+                    children: [
+                      SelectableText('support@flotaryx.com'),
+                    ],
+                  ),
                 TextButton(
                   onPressed: _busy ? null : () => _run(widget.auth.signOut),
                   child: Text(tr('sign_out')),
