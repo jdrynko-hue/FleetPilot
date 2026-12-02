@@ -55,6 +55,9 @@ DECLARE
   actor record;
   uid uuid;
   tbl text;
+  tenant_column text;
+  write_column text;
+  operation text;
   own_rows integer;
   foreign_rows integer;
   expected integer;
@@ -143,12 +146,55 @@ BEGIN
       RAISE EXCEPTION 'Unexpected own-fleet vehicle write for %', actor.label;
     END IF;
 
-    UPDATE public.vehicles SET notes = 'Cross-company edit'
-    WHERE id IN (fleet_a, fleet_b) AND id IS DISTINCT FROM actor.company_id;
-    IF FOUND THEN
-      RAISE EXCEPTION 'Cross-company vehicle write allowed for %', actor.label;
-    END IF;
-    RAISE NOTICE 'PASS: % (account %)', actor.label, actor.account;
+    -- Each listed table has a fixture in both fleets. A client may be rejected
+    -- by grants or RLS, but a cross-fleet operation must never touch a row.
+    FOR tbl, tenant_column, write_column IN
+      SELECT * FROM (VALUES
+        ('companies', 'id', 'name'),
+        ('company_members', 'company_id', 'role'),
+        ('company_subscriptions', 'company_id', 'status'),
+        ('drivers', 'company_id', 'name'),
+        ('vehicles', 'company_id', 'notes'),
+        ('issues', 'company_id', 'title'),
+        ('repairs', 'company_id', 'description'),
+        ('vehicle_assignments', 'company_id', 'ends_at'),
+        ('fleet_documents', 'company_id', 'storage_path'),
+        ('driver_vehicle_checks', 'company_id', 'checks'),
+        ('fleet_issue_audit', 'company_id', 'current_status'),
+        ('fleet_access_audit', 'company_id', 'event_type')
+      ) AS tenant_tables(table_name, tenant_key, writable_field)
+    LOOP
+      FOREACH operation IN ARRAY ARRAY[
+        format('UPDATE public.%I SET %I = %I', tbl, write_column, write_column),
+        format('DELETE FROM public.%I', tbl)
+      ] LOOP
+        BEGIN
+          EXECUTE operation || format(
+            ' WHERE %1$I IN ($1, $2) AND %1$I IS DISTINCT FROM $3', tenant_column
+          ) USING fleet_a, fleet_b, actor.company_id;
+          GET DIAGNOSTICS changed = ROW_COUNT;
+          IF changed <> 0 THEN
+            RAISE EXCEPTION '% touched % rows outside the fleet for %',
+              operation, changed, actor.label;
+          END IF;
+        EXCEPTION WHEN insufficient_privilege THEN
+          NULL;
+        END;
+      END LOOP;
+    END LOOP;
+    FOREACH target_fleet IN ARRAY ARRAY[fleet_a, fleet_b] LOOP
+      IF target_fleet IS DISTINCT FROM actor.company_id THEN
+        BEGIN
+          INSERT INTO public.vehicles (company_id, registration)
+          VALUES (target_fleet, 'ROLE-MATRIX-FOREIGN');
+          RAISE EXCEPTION 'Cross-company vehicle creation allowed for %', actor.label;
+        EXCEPTION WHEN insufficient_privilege THEN
+          NULL;
+        END;
+      END IF;
+    END LOOP;
+    RAISE NOTICE 'PASS: % (account %), including cross-company writes and deletions',
+      actor.label, actor.account;
   END LOOP;
 END;
 $matrix$;
