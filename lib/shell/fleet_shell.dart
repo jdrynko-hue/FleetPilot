@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../auth/fleet_owner_mfa_screen.dart';
+import '../core/app_config.dart';
 import '../auth/create_company_screen.dart';
 
 import '../company/company_screen.dart';
@@ -144,6 +148,21 @@ class _FleetShellState extends State<FleetShell> {
               TextButton(onPressed: () => _repository.signOut(), child: Text(tr('sign_out'))),
             ])),
       );
+    }
+    if (AppConfig.fleetOwnerMfaEnabled && _membership.role == 'owner') {
+      final auth = Supabase.instance.client.auth;
+      if (auth.mfa.getAuthenticatorAssuranceLevel().currentLevel !=
+          AuthenticatorAssuranceLevels.aal2) {
+        return FleetOwnerMfaScreen(
+          key: ValueKey(auth.currentUser?.id),
+          auth: auth,
+          onVerified: () => setState(() {}),
+          otherFleets: _memberships
+              .where((member) => member.companyId != _membership.companyId)
+              .toList(),
+          onFleetSelected: _access.select,
+        );
+      }
     }
     if (_membership.role == 'driver') {
       return DriverHomeScreen(
