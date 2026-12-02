@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'fleet_audit_event.dart';
 import 'models.dart';
 import '../auth/email_callback.dart';
 import '../core/app_config.dart';
@@ -292,6 +293,29 @@ class FleetRepository {
     }
 
     throw StateError('Company subscription was not found');
+  }
+
+  Future<List<FleetAuditEvent>> fetchFleetAudit(
+    String companyId,
+    FleetAuditEvent? before,
+  ) async {
+    final userId = currentUser?.id;
+    if (userId == null) return [];
+    final rows = await _client.rpc(
+      'list_fleet_audit',
+      params: {
+        'p_company_id': companyId,
+        if (before != null) ...{
+          'p_before_at': before.recordedAt,
+          'p_before_id': before.id,
+          'p_before_source': before.source,
+        },
+      },
+    );
+    if (currentUser?.id != userId) return [];
+    return (rows as List)
+        .map((row) => FleetAuditEvent.fromJson((row as Map).cast<String, dynamic>()))
+        .toList();
   }
 
   Future<List<CompanyMember>> fetchCompanyMembers(String companyId) async {
