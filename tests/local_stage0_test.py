@@ -5,7 +5,7 @@ import tomllib
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-from local_stage0 import disable_email_confirmation
+from local_stage0 import disable_email_confirmation, enable_disposable_totp
 
 
 class LocalStage0Test(unittest.TestCase):
@@ -19,6 +19,18 @@ enable_confirmations = true
         result = tomllib.loads(disable_email_confirmation(source))
         self.assertFalse(result['auth']['email']['enable_confirmations'])
         self.assertTrue(result['auth']['sms']['enable_confirmations'])
+
+
+    def test_totp_enabled_without_changing_phone_mfa(self):
+        phone = "[auth.mfa.phone]\nenroll_enabled = false\nverify_enabled = false\n"
+        totp = "[auth.mfa.totp]\nenroll_enabled = false\nverify_enabled = false\n"
+        for source in (phone, totp + '\n' + phone):
+            with self.subTest(source=source):
+                result = tomllib.loads(enable_disposable_totp(source))
+                self.assertEqual(result['auth']['mfa']['totp'],
+                                 {'enroll_enabled': True, 'verify_enabled': True})
+                self.assertEqual(result['auth']['mfa']['phone'],
+                                 {'enroll_enabled': False, 'verify_enabled': False})
 
 
 if __name__ == '__main__':
