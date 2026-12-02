@@ -1,0 +1,70 @@
+name: Build private Fleet audit QA portal
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/fleet-audit-private-qa-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      SUPABASE_QA_URL: https://fyestmquqvkdebxxbcky.supabase.co
+      SUPABASE_QA_PUBLISHABLE_KEY: sb_publishable_zCJeAEB-H39k6Y3785vxEQ_UwBMJyqs
+      QA_AUTH_CALLBACK_URL: https://flotaryx-qa-preview.jakub-drynko.chatgpt.site/app/
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.1'
+          cache: true
+      - name: Verify and build the audit portal
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter --version --machine > "$RUNNER_TEMP/flutter-version.json"
+          python3 -B tools/verify_flutter_toolchain.py --actual "$RUNNER_TEMP/flutter-version.json"
+          cp web/app/index.html web/index.html
+          flutter build web --release --no-web-resources-cdn --base-href /fleet-audit-qa/ \
+            --dart-define=FLOTARYX_ECOSYSTEM_QA=true \
+            --dart-define=FLOTARYX_BOOKING_RECOVERY_QA=true \
+            --dart-define=FLOTARYX_FLEET_AUDIT=true \
+            --dart-define=SUPABASE_URL="$SUPABASE_QA_URL" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_QA_PUBLISHABLE_KEY" \
+            --dart-define=QA_AUTH_CALLBACK_URL="$QA_AUTH_CALLBACK_URL"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          root = Path('build/web')
+          entry = (root / 'index.html').read_text()
+          payload = (root / 'main.dart.js').read_text()
+          assert '<base href="/fleet-audit-qa/">' in entry
+          assert 'flutter_bootstrap.js' in entry
+          assert os.environ['SUPABASE_QA_URL'] in payload
+          assert os.environ['SUPABASE_QA_PUBLISHABLE_KEY'] in payload
+          assert 'list_fleet_audit' in payload
+          assert 'wqhymmtiawfwjikdaujo.supabase.co' not in payload
+          PY
+          cp "$RUNNER_TEMP/flutter-version.json" build/web/qa-build-toolchain.json
+          python3 -B tools/qa_artifact_integrity.py create --root build/web \
+            --declared-source-commit "$(git rev-parse HEAD)" \
+            --declared-source-tree "$(git rev-parse 'HEAD^{tree}')" > "$RUNNER_TEMP/audit-build.json"
+          digest="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["manifest_sha256"])' "$RUNNER_TEMP/audit-build.json")"
+          python3 -B tools/qa_artifact_integrity.py verify --root build/web --manifest-sha256 "$digest"
+          printf 'Manifest SHA-256: %s\n' "$digest" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: private-fleet-audit-qa-portal
+          path: build/web
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 3
