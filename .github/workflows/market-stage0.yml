@@ -15,6 +15,7 @@ on:
       - 'tests/fleet_access_audit.sql'
       - 'tests/fleet_audit_feed.sql'
       - 'tests/fleet_audit_retention.sql'
+      - 'tests/database_restore/**'
       - 'tests/fleet_role_matrix.sql'
       - 'tests/fleet_owner_mfa.sql'
       - 'tests/fleet_owner_mfa_auth.py'
@@ -99,6 +100,8 @@ jobs:
             python3 -B tests/fleet_owner_mfa_auth.py
           psql "$local_db" -v ON_ERROR_STOP=1 -f tests/fleet_audit_retention.sql
           cat market-stage0-matrix.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Rehearse backup restore with the current Fleet security schema
+        run: bash tests/database_restore/rehearse.sh market-security
       - uses: actions/upload-artifact@v4
         with:
           name: market-stage0-matrix
