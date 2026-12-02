@@ -12,6 +12,7 @@ class FleetOwnerMfaScreen extends StatefulWidget {
     required this.onVerified,
     required this.otherFleets,
     required this.onFleetSelected,
+    this.enrollBackup = false,
     super.key,
   });
 
@@ -19,6 +20,7 @@ class FleetOwnerMfaScreen extends StatefulWidget {
   final VoidCallback onVerified;
   final List<CompanyMembership> otherFleets;
   final ValueChanged<String> onFleetSelected;
+  final bool enrollBackup;
 
   @override
   State<FleetOwnerMfaScreen> createState() => _FleetOwnerMfaScreenState();
@@ -33,6 +35,10 @@ class _FleetOwnerMfaScreenState extends State<FleetOwnerMfaScreen> {
   String? _secret;
   bool _busy = false;
   bool _failed = false;
+  bool _backupConfigured = false;
+
+  static const _primaryName = 'Flotaryx Fleet';
+  static const _backupName = 'Flotaryx Fleet backup';
 
   bool get _current =>
       mounted && _accountId != null && widget.auth.currentUser?.id == _accountId;
@@ -61,19 +67,30 @@ class _FleetOwnerMfaScreenState extends State<FleetOwnerMfaScreen> {
   Future<void> _loadFactors() async {
     final result = await widget.auth.mfa.listFactors();
     if (!_current) return;
-    final factors = [...result.totp, ...result.phone];
+    final factors = widget.enrollBackup
+        ? <Factor>[]
+        : [...result.totp, ...result.phone];
     setState(() {
       _factors = factors;
+      _backupConfigured = widget.enrollBackup &&
+          result.totp.any((factor) => factor.friendlyName == _backupName);
       _factorId = factors.isEmpty ? null : factors.first.id;
     });
   }
 
   Future<void> _enroll() async {
+    final mfa = widget.auth.mfa;
+    if (widget.enrollBackup &&
+        mfa.getAuthenticatorAssuranceLevel().currentLevel !=
+            AuthenticatorAssuranceLevels.aal2) {
+      throw StateError('Verify the current factor before adding a backup');
+    }
+    final name = widget.enrollBackup ? _backupName : _primaryName;
     final factors = await widget.auth.mfa.listFactors();
     for (final factor in factors.all) {
       if (!_current) return;
       if (factor.status == FactorStatus.unverified &&
-          factor.friendlyName == 'Flotaryx Fleet') {
+          factor.friendlyName == name) {
         await widget.auth.mfa.unenroll(factor.id);
       }
     }
@@ -81,7 +98,7 @@ class _FleetOwnerMfaScreenState extends State<FleetOwnerMfaScreen> {
     final result = await widget.auth.mfa.enroll(
       factorType: FactorType.totp,
       issuer: 'Flotaryx',
-      friendlyName: 'Flotaryx Fleet',
+      friendlyName: name,
     );
     if (!_current) return;
     final secret = result.totp?.secret;
@@ -135,7 +152,11 @@ class _FleetOwnerMfaScreenState extends State<FleetOwnerMfaScreen> {
     final factors = _factors;
     final readyForCode = _factorId != null && (!_usesPhone || _challengeId != null);
     return Scaffold(
-      appBar: AppBar(title: Text(fleetMfaText('fleet_mfa_title'))),
+      appBar: AppBar(
+        title: Text(fleetMfaText(
+          widget.enrollBackup ? 'fleet_mfa_backup' : 'fleet_mfa_title',
+        )),
+      ),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -150,7 +171,13 @@ class _FleetOwnerMfaScreenState extends State<FleetOwnerMfaScreen> {
                     onPressed: () => _run(_loadFactors),
                     child: Text(tr('try_again')),
                   ),
-                if (factors != null && _factorId == null)
+                if (_backupConfigured)
+                  Text(fleetMfaText('fleet_mfa_backup_configured'))
+                else if (widget.enrollBackup) ...[
+                  Text(fleetMfaText('fleet_mfa_backup_help')),
+                  const SizedBox(height: 12),
+                ],
+                if (factors != null && _factorId == null && !_backupConfigured)
                   FilledButton(
                     onPressed: _busy ? null : () => _run(_enroll),
                     child: Text(fleetMfaText('fleet_mfa_setup')),
