@@ -100,10 +100,10 @@ void main() {
       await client.dispose();
       transport.close();
     });
-    await client.auth.signInWithPassword(
+    await tester.runAsync(() => client.auth.signInWithPassword(
       email: 'owner@example.invalid',
       password: 'fixture-only',
-    );
+    ));
 
     var verified = 0;
     await tester.pumpWidget(MaterialApp(
