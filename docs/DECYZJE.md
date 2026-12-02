@@ -19,3 +19,4 @@
 
 - Zaproszenia oraz dodanie i usunięcie członka Fleet mają osobny dziennik, odczytywany przez właściciela i administratora danej firmy. Wpis dotyczy zmiany zapisanej w bazie. Używa wewnętrznego identyfikatora zaproszenia lub konta, bez adresu e-mail i kodu zaproszenia.
 - Dziennik obejmuje operacje od instalacji. Upływ terminu zaproszenia to osobne zdarzenie dopiero po zapisaniu statusu `expired`. Usunięcie firmy usuwa jej dziennik wraz z pozostałymi zależnymi danymi. Retencja i widok tych zdarzeń pozostają do ustalenia.
+- Macierz Fleet używa dwóch fikcyjnych firm oraz siedmiu kont. Sprawdza faktyczne odczyty rekordów i zapisy pojazdów pod rolą klienta, dostęp do listy członków i zaproszeń przez RPC oraz widoczność historii usterek i członkostwa. Zakres obejmuje istniejące role Fleet. Pokrycie pozostałych tabel i operacji, rola księgowego oraz właścicielskie MFA wymagają dalszych zmian.
