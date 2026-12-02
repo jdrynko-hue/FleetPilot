@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../auth/create_company_screen.dart';
+import '../auth/fleet_owner_mfa_screen.dart';
+import '../auth/fleet_owner_mfa_text.dart';
 import '../core/app_config.dart';
 import '../core/constants.dart';
 import '../core/formatters.dart';
@@ -417,6 +419,26 @@ class _CompanyScreenState extends State<CompanyScreen> {
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
       children: [
         Text(tr('company'), style: Theme.of(context).textTheme.headlineMedium),
+
+        if (AppConfig.fleetOwnerMfaEnabled && company.role == 'owner')
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.security),
+              title: Text(fleetMfaText('fleet_mfa_backup')),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (routeContext) => FleetOwnerMfaScreen(
+                    auth: Supabase.instance.client.auth,
+                    enrollBackup: true,
+                    otherFleets: const [],
+                    onFleetSelected: (_) {},
+                    onVerified: () => Navigator.of(routeContext).pop(),
+                  ),
+                ),
+              ),
+            ),
+          ),
 
         if (AppConfig.fleetAuditEnabled && canManageForRole(company.role))
           Card(

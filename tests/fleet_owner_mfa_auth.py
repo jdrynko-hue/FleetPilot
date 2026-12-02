@@ -73,20 +73,36 @@ def main():
     company_params = {'_company_id': company}
     assert request(members_path, company_params, password_only) == []
 
-    factor = request('/auth/v1/factors', {
-        'factor_type': 'totp', 'friendly_name': 'Disposable Fleet MFA',
-    }, password_only)
-    factor_path = '/auth/v1/factors/' + str(UUID(factor['id']))
-    challenge = request(factor_path + '/challenge', {}, password_only)
-    verified = request(factor_path + '/verify', {
-        'challenge_id': challenge['id'], 'code': totp(factor['totp']['secret']),
-    }, password_only)
-    members = request(members_path, company_params, verified['access_token'])
+    def enroll(name, token):
+        return request('/auth/v1/factors', {
+            'factor_type': 'totp', 'friendly_name': name,
+        }, token)
+
+    def verify(factor, token):
+        factor_path = '/auth/v1/factors/' + str(UUID(factor['id']))
+        challenge = request(factor_path + '/challenge', {}, token)
+        verified = request(factor_path + '/verify', {
+            'challenge_id': challenge['id'], 'code': totp(factor['totp']['secret']),
+        }, token)
+        return verified['access_token']
+
+    primary = enroll('Disposable primary authenticator', password_only)
+    primary_session = verify(primary, password_only)
+    members = request(members_path, company_params, primary_session)
     assert len(members) == 1 and members[0]['role'] == 'owner'
 
+    backup = enroll('Disposable backup authenticator', primary_session)
+    verify(backup, primary_session)
+
     next_sign_in = request('/auth/v1/token?grant_type=password', credentials)
-    assert request(members_path, company_params, next_sign_in['access_token']) == []
-    print('PASS: real Supabase Auth TOTP enrollment, Fleet access and password-only re-login.')
+    new_session = next_sign_in['access_token']
+    assert request(members_path, company_params, new_session) == []
+
+    # The primary factor is intentionally never used in the recovering session.
+    time.sleep(30 - (time.time() % 30) + 0.25)
+    recovered = verify(backup, new_session)
+    assert request(members_path, company_params, recovered) == members
+    print('PASS: real Supabase Auth TOTP enrollment, password-only denial and Fleet recovery with the backup factor.')
 
 
 if __name__ == '__main__':
