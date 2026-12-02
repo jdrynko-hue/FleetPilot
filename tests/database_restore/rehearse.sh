@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-container='supabase_db_flotaryx-single-session-qa'
+case "${1:-single-session}" in
+  single-session) container='supabase_db_flotaryx-single-session-qa' ;;
+  market-security) container='supabase_db_flotaryx-stage0' ;;
+  *) echo 'Unknown disposable Supabase restore fixture' >&2; exit 2 ;;
+esac
 restored='flotaryx_restore_rehearsal'
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 archive="$(mktemp)"
@@ -10,6 +14,9 @@ trap 'rm -f -- "$archive"' EXIT
 image="$(docker inspect --format '{{.Config.Image}}' "$container")"
 [[ "$image" =~ (^|/)supabase/postgres:17\. ]]
 docker exec -i "$container" psql -X -U postgres -d postgres < "$script_dir/seed.sql"
+if [[ "${1:-single-session}" == market-security ]]; then
+  docker exec -i "$container" psql -X -U postgres -d postgres < "$script_dir/security-seed.sql"
+fi
 
 # Supabase config binds pg_cron to the service database. The rehearsal uses
 # the same PostgreSQL instance and its existing cluster-level roles.
@@ -20,3 +27,6 @@ docker exec "$container" psql -X -U postgres -d "$restored" -Atc   "SELECT to_re
 # Preserve managed-schema owners using the disposable instance's superuser.
 docker exec -i "$container" pg_restore -U supabase_admin --single-transaction --exit-on-error -d "$restored" < "$archive"
 docker exec -i "$container" psql -X -U postgres -d "$restored" < "$script_dir/verify.sql"
+if [[ "${1:-single-session}" == market-security ]]; then
+  docker exec -i "$container" psql -X -U postgres -d "$restored" < "$script_dir/security-verify.sql"
+fi
