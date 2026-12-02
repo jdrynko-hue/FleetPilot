@@ -10,11 +10,11 @@ Właściciel zgłasza utratę urządzeń na publikowany adres pomocy Flotaryx. M
 
 ## Reset przez uprawnionego operatora
 
-1. W uprawnionym kliencie administracyjnym Supabase odczytaj składniki użytkownika. Usuń tylko zgłoszone jako utracone po sprawdzeniu identyfikatorów. Użyj interfejsu administracyjnego Auth, który przy usunięciu zweryfikowanego składnika unieważnia aktywne sesje. Po każdej próbie odczytaj stan ponownie, aby rozróżnić wykonany reset od przerwanej operacji. [Supabase Auth Admin](https://supabase.com/docs/reference/javascript/auth-admin-deletefactor)
+1. W uprawnionym kliencie administracyjnym Supabase odczytaj składniki użytkownika. Usuń tylko zgłoszone jako utracone po sprawdzeniu identyfikatorów. Użyj interfejsu administracyjnego Auth, który przy usunięciu zweryfikowanego składnika odbiera powiązanym sesjom poziom MFA lub je unieważnia. Po każdej próbie odczytaj stan ponownie, aby rozróżnić wykonany reset od przerwanej operacji. [Supabase Auth Admin](https://supabase.com/docs/reference/javascript/auth-admin-deletefactor)
 2. Przy podejrzeniu przejęcia konta zastosuj procedurę incydentową. Wydany token dostępu może pozostać ważny do końca swojego czasu życia, nawet po unieważnieniu sesji. Nie traktuj samego resetu składnika jako natychmiastowego odwołania każdego tokenu dostępu. [Sesje Supabase Auth](https://supabase.com/docs/guides/auth/sessions)
 3. Poproś właściciela o świeże logowanie i skonfigurowanie nowego składnika w Fleet. Sesja z samym hasłem może rozpocząć konfigurację. Dane Fleet chronione przez MFA stają się dostępne dopiero po potwierdzeniu nowego kodu.
 4. Potwierdź z właścicielem odzyskanie dostępu i odnotuj wynik. Zaleć ponowną konfigurację zapasowego składnika na innym urządzeniu.
 
 ## Odbiór techniczny
 
-Automatyczny test korzysta z osobnej instancji Supabase i fikcyjnego konta, które ma dwa składniki TOTP. Po resecie sprawdza odrzucenie odświeżenia starej sesji, blokadę dostępu po zalogowaniu hasłem oraz powrót uprawnień dla tego samego konta i tej samej floty po weryfikacji nowego TOTP. Potwierdzanie tożsamości przez obsługę jest kontrolą operacyjną poza tym testem.
+Automatyczny test korzysta z osobnej instancji Supabase i fikcyjnego konta, które ma dwa składniki TOTP. Po resecie sprawdza, czy odświeżenie starej sesji jest odrzucone albo zwraca sesję bez dostępu do chronionych danych Fleet. Test sprawdza również blokadę dostępu po zalogowaniu hasłem oraz powrót uprawnień dla tego samego konta i tej samej floty po weryfikacji nowego TOTP. Potwierdzanie tożsamości przez obsługę jest kontrolą operacyjną poza tym testem.
