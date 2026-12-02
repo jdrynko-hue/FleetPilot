@@ -14,17 +14,23 @@ from urllib.request import Request, urlopen
 from uuid import UUID, uuid4
 
 
-def call(api, key, path, payload=None, token=None):
+class AuthRequestError(RuntimeError):
+    def __init__(self, path, status, detail):
+        super().__init__(f'{path} returned HTTP {status}{detail}')
+        self.status = status
+
+
+def call(api, key, path, payload=None, token=None, method=None):
     headers = {'apikey': key, 'Content-Type': 'application/json'}
     if token:
         headers['Authorization'] = 'Bearer ' + token
     request = Request(
-        api + path, headers=headers,
+        api + path, headers=headers, method=method,
         data=None if payload is None else json.dumps(payload).encode(),
     )
     try:
         with urlopen(request, timeout=15) as response:
-            return json.load(response)
+            return None if response.status == 204 else json.load(response)
     except HTTPError as error:
         try:
             body = json.load(error)
@@ -34,7 +40,7 @@ def call(api, key, path, payload=None, token=None):
         detail = f' ({error_code})' if isinstance(error_code, str) and re.fullmatch(
             r'[a-z_]{1,64}', error_code
         ) else ''
-        raise RuntimeError(f'{path} returned HTTP {error.code}{detail}') from None
+        raise AuthRequestError(path, error.code, detail) from None
 
 
 def totp(secret):
@@ -52,6 +58,7 @@ def totp(secret):
 def main():
     api = os.environ['FLOTARYX_DISPOSABLE_API']
     key = os.environ['FLOTARYX_DISPOSABLE_ANON']
+    service_key = os.environ['FLOTARYX_DISPOSABLE_SERVICE_ROLE']
     url = urlsplit(api)
     if (url.scheme != 'http' or url.hostname not in {'127.0.0.1', 'localhost'}
             or url.username or url.password or url.path or url.query or url.fragment):
@@ -84,10 +91,10 @@ def main():
         verified = request(factor_path + '/verify', {
             'challenge_id': challenge['id'], 'code': totp(factor['totp']['secret']),
         }, token)
-        return verified['access_token']
+        return verified
 
     primary = enroll('Disposable primary authenticator', password_only)
-    primary_session = verify(primary, password_only)
+    primary_session = verify(primary, password_only)['access_token']
     members = request(members_path, company_params, primary_session)
     assert len(members) == 1 and members[0]['role'] == 'owner'
 
@@ -101,8 +108,36 @@ def main():
     # The primary factor is intentionally never used in the recovering session.
     time.sleep(30 - (time.time() % 30) + 0.25)
     recovered = verify(backup, new_session)
-    assert request(members_path, company_params, recovered) == members
+    assert request(members_path, company_params, recovered['access_token']) == members
     print('PASS: real Supabase Auth TOTP enrollment, password-only denial and Fleet recovery with the backup factor.')
+
+    # The support decision is outside Auth. CI simulates only the technical
+    # execution of an already-authorized reset on this disposable account.
+    user_id = str(UUID(signed_up['user']['id']))
+    for lost_factor in (primary, backup):
+        factor_id = str(UUID(lost_factor['id']))
+        call(api, service_key, f'/auth/v1/admin/users/{user_id}/factors/{factor_id}',
+             token=service_key, method='DELETE')
+
+    refresh_path = '/auth/v1/token?grant_type=refresh_token'
+    try:
+        refreshed = request(refresh_path, {'refresh_token': recovered['refresh_token']})
+    except AuthRequestError as error:
+        if error.status not in {400, 401, 403}:
+            raise
+        print('PASS: pre-reset session could not be refreshed.')
+    else:
+        assert request(members_path, company_params, refreshed['access_token']) == []
+        print('PASS: refreshed pre-reset session had no privileged Fleet access.')
+
+    restarted = request('/auth/v1/token?grant_type=password', credentials)['access_token']
+    user = request('/auth/v1/user', token=restarted)
+    assert not any(factor['status'] == 'verified' for factor in user.get('factors', []))
+    assert request(members_path, company_params, restarted) == []
+    replacement = enroll('Disposable replacement authenticator', restarted)
+    restored = verify(replacement, restarted)['access_token']
+    assert request(members_path, company_params, restored) == members
+    print('PASS: operator reset of both lost factors and Fleet access only after new MFA.')
 
 
 if __name__ == '__main__':

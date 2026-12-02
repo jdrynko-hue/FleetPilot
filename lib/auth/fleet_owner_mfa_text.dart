@@ -2,6 +2,7 @@ import '../core/localization.dart';
 
 const _translations = <String, Map<String, String>>{
   'pl': {
+    "fleet_mfa_recovery_help": "Nie mam dostępu do żadnego urządzenia",
     "fleet_mfa_backup": "Zapasowa aplikacja uwierzytelniająca",
     "fleet_mfa_backup_help": "Skonfiguruj zapasową aplikację na innym urządzeniu.",
     "fleet_mfa_backup_configured": "Zapasowa aplikacja jest już skonfigurowana.",
@@ -15,6 +16,7 @@ const _translations = <String, Map<String, String>>{
     "fleet_mfa_failed": "Nie można ukończyć weryfikacji. Spróbuj ponownie.",
   },
   'en': {
+    "fleet_mfa_recovery_help": "I can’t access either device",
     "fleet_mfa_backup": "Backup authenticator",
     "fleet_mfa_backup_help": "Set up your backup authenticator on a separate device.",
     "fleet_mfa_backup_configured": "A backup authenticator is already set up.",
@@ -28,6 +30,7 @@ const _translations = <String, Map<String, String>>{
     "fleet_mfa_failed": "Verification could not be completed. Try again.",
   },
   'de': {
+    "fleet_mfa_recovery_help": "Ich habe keinen Zugriff auf meine Geräte",
     "fleet_mfa_backup": "Backup-Authenticator",
     "fleet_mfa_backup_help": "Richten Sie den Backup-Authenticator auf einem anderen Gerät ein.",
     "fleet_mfa_backup_configured": "Ein Backup-Authenticator ist bereits eingerichtet.",
@@ -41,6 +44,7 @@ const _translations = <String, Map<String, String>>{
     "fleet_mfa_failed": "Die Verifizierung konnte nicht abgeschlossen werden. Versuchen Sie es erneut.",
   },
   'sk': {
+    "fleet_mfa_recovery_help": "Nemám prístup k žiadnemu zariadeniu",
     "fleet_mfa_backup": "Záložná overovacia aplikácia",
     "fleet_mfa_backup_help": "Nastavte záložnú overovaciu aplikáciu na inom zariadení.",
     "fleet_mfa_backup_configured": "Záložná aplikácia je už nastavená.",
@@ -54,6 +58,7 @@ const _translations = <String, Map<String, String>>{
     "fleet_mfa_failed": "Overenie sa nepodarilo dokončiť. Skúste to znova.",
   },
   'cs': {
+    "fleet_mfa_recovery_help": "Nemám přístup k žádnému zařízení",
     "fleet_mfa_backup": "Záložní ověřovací aplikace",
     "fleet_mfa_backup_help": "Nastavte záložní ověřovací aplikaci na jiném zařízení.",
     "fleet_mfa_backup_configured": "Záložní aplikace je již nastavena.",
@@ -67,6 +72,7 @@ const _translations = <String, Map<String, String>>{
     "fleet_mfa_failed": "Ověření se nepodařilo dokončit. Zkuste to znovu.",
   },
   'hu': {
+    "fleet_mfa_recovery_help": "Egyik eszközhöz sem férek hozzá",
     "fleet_mfa_backup": "Tartalék hitelesítő",
     "fleet_mfa_backup_help": "Állítsa be a tartalék hitelesítőt egy másik eszközön.",
     "fleet_mfa_backup_configured": "Már be van állítva egy tartalék hitelesítő.",
@@ -80,6 +86,7 @@ const _translations = <String, Map<String, String>>{
     "fleet_mfa_failed": "Az azonosítást nem sikerült befejezni. Próbálja újra.",
   },
   'ro': {
+    "fleet_mfa_recovery_help": "Nu am acces la niciun dispozitiv",
     "fleet_mfa_backup": "Autentificator de rezervă",
     "fleet_mfa_backup_help": "Configurează autentificatorul de rezervă pe alt dispozitiv.",
     "fleet_mfa_backup_configured": "Un autentificator de rezervă este deja configurat.",
@@ -93,6 +100,7 @@ const _translations = <String, Map<String, String>>{
     "fleet_mfa_failed": "Verificarea nu a putut fi finalizată. Încearcă din nou.",
   },
   'es': {
+    "fleet_mfa_recovery_help": "No tengo acceso a ninguno de mis dispositivos",
     "fleet_mfa_backup": "Autenticador de respaldo",
     "fleet_mfa_backup_help": "Configura el autenticador de respaldo en otro dispositivo.",
     "fleet_mfa_backup_configured": "Ya hay un autenticador de respaldo configurado.",
@@ -106,6 +114,7 @@ const _translations = <String, Map<String, String>>{
     "fleet_mfa_failed": "No se pudo completar la verificación. Inténtalo de nuevo.",
   },
   'fr': {
+    "fleet_mfa_recovery_help": "Je n’ai accès à aucun appareil",
     "fleet_mfa_backup": "Authentificateur de secours",
     "fleet_mfa_backup_help": "Configurez votre authentificateur de secours sur un autre appareil.",
     "fleet_mfa_backup_configured": "Un authentificateur de secours est déjà configuré.",
@@ -119,6 +128,7 @@ const _translations = <String, Map<String, String>>{
     "fleet_mfa_failed": "La vérification a échoué. Réessayez.",
   },
   'it': {
+    "fleet_mfa_recovery_help": "Non ho accesso a nessun dispositivo",
     "fleet_mfa_backup": "Autenticatore di riserva",
     "fleet_mfa_backup_help": "Configura il tuo autenticatore di riserva su un altro dispositivo.",
     "fleet_mfa_backup_configured": "Un autenticatore di riserva è già configurato.",
@@ -132,6 +142,7 @@ const _translations = <String, Map<String, String>>{
     "fleet_mfa_failed": "Impossibile completare la verifica. Riprova.",
   },
   'uk': {
+    "fleet_mfa_recovery_help": "Я не маю доступу до жодного пристрою",
     "fleet_mfa_backup": "Резервний автентифікатор",
     "fleet_mfa_backup_help": "Налаштуйте резервний автентифікатор на іншому пристрої.",
     "fleet_mfa_backup_configured": "Резервний автентифікатор уже налаштовано.",
@@ -145,6 +156,7 @@ const _translations = <String, Map<String, String>>{
     "fleet_mfa_failed": "Не вдалося завершити перевірку. Спробуйте ще раз.",
   },
   'pt': {
+    "fleet_mfa_recovery_help": "Não tenho acesso a nenhum dos dispositivos",
     "fleet_mfa_backup": "Autenticador de reserva",
     "fleet_mfa_backup_help": "Configure o autenticador de reserva noutro dispositivo.",
     "fleet_mfa_backup_configured": "Já existe um autenticador de reserva configurado.",

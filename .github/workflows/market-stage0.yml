@@ -90,9 +90,12 @@ jobs:
           if [[ -z "$anon_key" ]]; then
             anon_key="$(sed -n 's/^PUBLISHABLE_KEY="\([^"]*\)"$/\1/p' <<<"$status")"
           fi
-          [[ -n "$api_url" && -n "$anon_key" ]]
+          service_role_key="$(sed -n 's/^SERVICE_ROLE_KEY="\([^"]*\)"$/\1/p' <<<"$status")"
+          [[ -n "$api_url" && -n "$anon_key" && -n "$service_role_key" ]]
           echo "::add-mask::$anon_key"
+          echo "::add-mask::$service_role_key"
           FLOTARYX_DISPOSABLE_API="$api_url" FLOTARYX_DISPOSABLE_ANON="$anon_key" \
+            FLOTARYX_DISPOSABLE_SERVICE_ROLE="$service_role_key" \
             python3 -B tests/fleet_owner_mfa_auth.py
           psql "$local_db" -v ON_ERROR_STOP=1 -f tests/fleet_audit_retention.sql
           cat market-stage0-matrix.txt >> "$GITHUB_STEP_SUMMARY"
