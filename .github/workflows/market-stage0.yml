@@ -13,6 +13,7 @@ on:
       - 'tests/app_table_rls_catalog.sql'
       - 'tests/fleet_member_role_audit.sql'
       - 'tests/fleet_access_audit.sql'
+      - 'tests/fleet_role_matrix.sql'
       - 'tests/qa_fleet_storage_local_tables.sql'
       - 'tests/qa_driver_rpc_local_schema.sql'
       - 'test/market_registry_test.dart'
@@ -77,6 +78,7 @@ jobs:
           tail -n 4 fleet-member-role-audit.txt >> "$GITHUB_STEP_SUMMARY"
           psql "$local_db" -v ON_ERROR_STOP=1 -f tests/fleet_access_audit.sql | tee fleet-access-audit.txt
           tail -n 4 fleet-access-audit.txt >> "$GITHUB_STEP_SUMMARY"
+          psql "$local_db" -v ON_ERROR_STOP=1 -f tests/fleet_role_matrix.sql
           cat market-stage0-matrix.txt >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
