@@ -20,8 +20,10 @@ class AuthRequestError(RuntimeError):
         self.status = status
 
 
-def call(api, key, path, payload=None, token=None, method=None):
+def call(api, key, path, payload=None, token=None, method=None, *, return_rows=False):
     headers = {'apikey': key, 'Content-Type': 'application/json'}
+    if return_rows:
+        headers['Prefer'] = 'return=representation'
     if token:
         headers['Authorization'] = 'Bearer ' + token
     request = Request(
@@ -138,6 +140,40 @@ def main():
     restored = verify(replacement, restarted)['access_token']
     assert request(members_path, company_params, restored) == members
     print('PASS: operator reset of both lost factors and Fleet access only after new MFA.')
+
+    vehicle = call(api, key, '/rest/v1/vehicles', {
+        'company_id': company,
+        'registration': 'QA-MFA-AUDIT',
+    }, restored, return_rows=True)[0]
+    issue = call(api, key, '/rest/v1/issues', {
+        'company_id': company,
+        'vehicle_id': vehicle['id'],
+        'title': 'Disposable Fleet audit status change',
+    }, restored, return_rows=True)[0]
+    issue_id = str(UUID(issue['id']))
+    call(api, key, '/rest/v1/issues?id=eq.' + issue_id, {
+        'status': 'closed',
+    }, restored, method='PATCH')
+
+    audit_path = '/rest/v1/rpc/list_fleet_audit'
+    audit_params = {'p_company_id': company}
+    entries = request(audit_path, audit_params, restored)
+    changes = [entry for entry in entries
+               if entry['source'] == 'issue' and entry['subject_id'] == issue_id]
+    assert len(changes) == 1
+    change = changes[0]
+    assert change['event_type'] == 'issue_status'
+    assert change['previous_value'] == 'open' and change['current_value'] == 'closed'
+    assert change['actor_id'] == user_id
+
+    first_factor = request('/auth/v1/token?grant_type=password', credentials)['access_token']
+    assert request(audit_path, audit_params, first_factor) == []
+    outsider = request('/auth/v1/signup', {
+        'email': f'fleet-audit-outsider-{uuid4().hex}@example.com',
+        'password': 'Qa9!' + secrets.token_urlsafe(24),
+    })['access_token']
+    assert request(audit_path, audit_params, outsider) == []
+    print('PASS: real Fleet audit event via PostgREST, owner MFA and outsider isolation.')
 
 
 if __name__ == '__main__':
