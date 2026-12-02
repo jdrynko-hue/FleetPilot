@@ -17,6 +17,7 @@ INSERT INTO public.company_members (company_id, user_id, role) VALUES
   ('53755204-4ab3-4d4e-b248-53923ca27002', '8745e017-0be8-4ad9-a75f-58fa51610107', 'manager');
 
 SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', '{"aal":"aal2"}', true);
 DO $test$
 DECLARE
   fleet_a constant uuid := '53755204-4ab3-4d4e-b248-53923ca27001';
