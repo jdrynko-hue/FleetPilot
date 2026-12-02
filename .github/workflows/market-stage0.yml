@@ -13,6 +13,7 @@ on:
       - 'tests/app_table_rls_catalog.sql'
       - 'tests/fleet_member_role_audit.sql'
       - 'tests/fleet_access_audit.sql'
+      - 'tests/fleet_audit_feed.sql'
       - 'tests/fleet_role_matrix.sql'
       - 'tests/fleet_owner_mfa.sql'
       - 'tests/fleet_owner_mfa_auth.py'
@@ -80,6 +81,7 @@ jobs:
           tail -n 4 fleet-member-role-audit.txt >> "$GITHUB_STEP_SUMMARY"
           psql "$local_db" -v ON_ERROR_STOP=1 -f tests/fleet_access_audit.sql | tee fleet-access-audit.txt
           tail -n 4 fleet-access-audit.txt >> "$GITHUB_STEP_SUMMARY"
+          psql "$local_db" -v ON_ERROR_STOP=1 -f tests/fleet_audit_feed.sql
           psql "$local_db" -v ON_ERROR_STOP=1 -f tests/fleet_role_matrix.sql
           psql "$local_db" -v ON_ERROR_STOP=1 -f tests/fleet_owner_mfa.sql
           api_url="$(sed -n 's/^API_URL="\([^"]*\)"$/\1/p' <<<"$status")"
