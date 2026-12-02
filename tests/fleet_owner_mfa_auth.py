@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import struct
 import time
@@ -25,7 +26,15 @@ def call(api, key, path, payload=None, token=None):
         with urlopen(request, timeout=15) as response:
             return json.load(response)
     except HTTPError as error:
-        raise RuntimeError(f'{path} returned HTTP {error.code}') from None
+        try:
+            body = json.load(error)
+            error_code = body.get('error_code') or body.get('code')
+        except (AttributeError, ValueError):
+            error_code = None
+        detail = f' ({error_code})' if isinstance(error_code, str) and re.fullmatch(
+            r'[a-z_]{1,64}', error_code
+        ) else ''
+        raise RuntimeError(f'{path} returned HTTP {error.code}{detail}') from None
 
 
 def totp(secret):
