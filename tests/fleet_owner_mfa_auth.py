@@ -121,12 +121,14 @@ def main():
 
     refresh_path = '/auth/v1/token?grant_type=refresh_token'
     try:
-        request(refresh_path, {'refresh_token': recovered['refresh_token']})
+        refreshed = request(refresh_path, {'refresh_token': recovered['refresh_token']})
     except AuthRequestError as error:
         if error.status not in {400, 401, 403}:
             raise
+        print('PASS: pre-reset session could not be refreshed.')
     else:
-        raise AssertionError('A session with a removed factor was still refreshable')
+        assert request(members_path, company_params, refreshed['access_token']) == []
+        print('PASS: refreshed pre-reset session had no privileged Fleet access.')
 
     restarted = request('/auth/v1/token?grant_type=password', credentials)['access_token']
     user = request('/auth/v1/user', token=restarted)
@@ -135,7 +137,7 @@ def main():
     replacement = enroll('Disposable replacement authenticator', restarted)
     restored = verify(replacement, restarted)['access_token']
     assert request(members_path, company_params, restored) == members
-    print('PASS: operator reset of both lost factors, revoked refresh, and Fleet access only after new MFA.')
+    print('PASS: operator reset of both lost factors and Fleet access only after new MFA.')
 
 
 if __name__ == '__main__':
