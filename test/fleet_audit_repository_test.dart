@@ -30,7 +30,7 @@ void main() {
       'p_before_id': 'cursor-id',
       'p_before_source': 'role',
     });
-    fixture.complete();
+    fixture.complete(request);
     final events = await pending;
     expect(events.single.eventType, 'issue_status');
     expect(events.single.subjectId, 'private-synthetic-issue');
@@ -41,9 +41,9 @@ void main() {
     addTearDown(fixture.dispose);
     await fixture.signIn(1);
     final pending = FleetRepository(fixture.client).fetchFleetAudit('fleet-a', null);
-    await fixture.started.future;
+    final request = await fixture.started.future;
     await fixture.signIn(2);
-    fixture.complete();
+    fixture.complete(request);
     expect(await pending, isEmpty);
   });
 }
@@ -98,7 +98,7 @@ class _AuditFixture {
     );
   }
 
-  void complete() => response.complete(http.Response(
+  void complete(http.Request request) => response.complete(http.Response(
     jsonEncode([
       {
         'id': 'event-id',
@@ -109,6 +109,7 @@ class _AuditFixture {
       },
     ]),
     200,
+    request: request,
     headers: {'content-type': 'application/json'},
   ));
 
