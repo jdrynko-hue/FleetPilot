@@ -14,3 +14,8 @@
 - Kontrola katalogu uzupełnia testy polityk i autoryzacji RPC. Migracja wpływająca na schemat stagingu musi znaleźć się na liście odtwarzania, by kontrola objęła jej efekt. Schematy zarządzane przez Supabase mają osobne kontrole i pozostają poza tym zapytaniem.
 - Dziennik zmiany statusu usterki z PR #273 jest częścią odtwarzania lokalnego. Zakres dziennika, macierz wszystkich ról i odtworzenie aktualnej kopii hostowanego QA nadal wymagają oddzielnych dowodów.
 - Zmiana istniejącej roli Fleet zapisuje zdarzenie w tej samej transakcji co aktualizacja członkostwa. Właściciel i administrator odczytują zdarzenia swojej firmy. Dziennik używa identyfikatorów kont i kodów ról. Rejestracja zaproszeń, usunięcia członków oraz retencja wymagają osobnego pokrycia.
+
+## 2026-12-02 · Etap 1
+
+- Zaproszenia oraz dodanie i usunięcie członka Fleet mają osobny dziennik, odczytywany przez właściciela i administratora danej firmy. Wpis dotyczy zmiany zapisanej w bazie. Używa wewnętrznego identyfikatora zaproszenia lub konta, bez adresu e-mail i kodu zaproszenia.
+- Dziennik obejmuje operacje od instalacji. Upływ terminu zaproszenia to osobne zdarzenie dopiero po zapisaniu statusu `expired`. Usunięcie firmy usuwa jej dziennik wraz z pozostałymi zależnymi danymi. Retencja i widok tych zdarzeń pozostają do ustalenia.
