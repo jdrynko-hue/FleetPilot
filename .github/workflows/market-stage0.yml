@@ -73,10 +73,11 @@ jobs:
             -c 'BEGIN' \
             -c 'CREATE TABLE public.rls_gate_fixture (id integer)' \
             -c 'ALTER TABLE market_private.demo_scenarios DISABLE ROW LEVEL SECURITY' \
+            -c 'ALTER TABLE fleet_audit_private.retention_holds DISABLE ROW LEVEL SECURITY' \
             -f tests/app_table_rls_catalog.sql \
             -c 'ROLLBACK')"
-          [[ "$drift" == $'market_private.demo_scenarios\npublic.rls_gate_fixture' ]]
-          echo 'Confirmed the gate detects disabled RLS and new tables without policies.' >> "$GITHUB_STEP_SUMMARY"
+          [[ "$drift" == $'fleet_audit_private.retention_holds\nmarket_private.demo_scenarios\npublic.rls_gate_fixture' ]]
+          echo 'Confirmed the gate detects disabled RLS in private Fleet and market schemas, and a new public table without RLS.' >> "$GITHUB_STEP_SUMMARY"
           psql "$local_db" -v ON_ERROR_STOP=1 -f tests/market_stage0.sql | tee market-stage0-matrix.txt
           psql "$local_db" -v ON_ERROR_STOP=1 -f tests/market_stage0_trial.sql
           psql "$local_db" -v ON_ERROR_STOP=1 -f tests/fleet_member_role_audit.sql | tee fleet-member-role-audit.txt
