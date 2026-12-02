@@ -14,6 +14,8 @@ on:
       - 'tests/fleet_member_role_audit.sql'
       - 'tests/fleet_access_audit.sql'
       - 'tests/fleet_role_matrix.sql'
+      - 'tests/fleet_owner_mfa.sql'
+      - 'tests/fleet_owner_mfa_auth.py'
       - 'tests/qa_fleet_storage_local_tables.sql'
       - 'tests/qa_driver_rpc_local_schema.sql'
       - 'test/market_registry_test.dart'
@@ -79,6 +81,16 @@ jobs:
           psql "$local_db" -v ON_ERROR_STOP=1 -f tests/fleet_access_audit.sql | tee fleet-access-audit.txt
           tail -n 4 fleet-access-audit.txt >> "$GITHUB_STEP_SUMMARY"
           psql "$local_db" -v ON_ERROR_STOP=1 -f tests/fleet_role_matrix.sql
+          psql "$local_db" -v ON_ERROR_STOP=1 -f tests/fleet_owner_mfa.sql
+          api_url="$(sed -n 's/^API_URL="\([^"]*\)"$/\1/p' <<<"$status")"
+          anon_key="$(sed -n 's/^ANON_KEY="\([^"]*\)"$/\1/p' <<<"$status")"
+          if [[ -z "$anon_key" ]]; then
+            anon_key="$(sed -n 's/^PUBLISHABLE_KEY="\([^"]*\)"$/\1/p' <<<"$status")"
+          fi
+          [[ -n "$api_url" && -n "$anon_key" ]]
+          echo "::add-mask::$anon_key"
+          FLOTARYX_DISPOSABLE_API="$api_url" FLOTARYX_DISPOSABLE_ANON="$anon_key" \
+            python3 -B tests/fleet_owner_mfa_auth.py
           cat market-stage0-matrix.txt >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:

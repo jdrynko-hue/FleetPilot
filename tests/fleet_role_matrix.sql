@@ -47,6 +47,7 @@ FROM public.vehicles
 WHERE id IN ('3fec16ff-48f6-47c7-bc0c-5261c3900001', '3fec16ff-48f6-47c7-bc0c-5261c3900002');
 
 SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', '{"aal":"aal2"}', true);
 DO $matrix$
 DECLARE
   fleet_a constant uuid := '3fec16ff-48f6-47c7-bc0c-5261c3900001';

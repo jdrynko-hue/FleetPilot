@@ -64,6 +64,29 @@ def disable_email_confirmation(config):
     return updated
 
 
+def enable_disposable_totp(config):
+    header = re.search(r'^\[auth\.mfa\.totp\][^\n]*\n', config, flags=re.MULTILINE)
+    if header is None:
+        updated = config.rstrip() + '\n\n[auth.mfa.totp]\nenroll_enabled = true\nverify_enabled = true\n'
+    else:
+        remainder = config[header.end():]
+        next_section = re.search(r'^\[', remainder, flags=re.MULTILINE)
+        end = next_section.start() if next_section else len(remainder)
+        section = remainder[:end]
+        for key in ('enroll_enabled', 'verify_enabled'):
+            section, count = re.subn(
+                rf'^{key}[ \t]*=[ \t]*(?:true|false)[^\n]*$',
+                f'{key} = true', section, flags=re.MULTILINE,
+            )
+            if count == 0:
+                section = f'{key} = true\n' + section
+        updated = config[:header.end()] + section + remainder[end:]
+    totp = tomllib.loads(updated)['auth']['mfa']['totp']
+    if totp.get('enroll_enabled') is not True or totp.get('verify_enabled') is not True:
+        raise ValueError('Could not enable TOTP on the disposable Auth service')
+    return updated
+
+
 def start(output):
     supabase = shutil.which('supabase')
     docker = shutil.which('docker')
@@ -74,8 +97,8 @@ def start(output):
         raise ValueError(f'Expected Supabase CLI {CLI_VERSION}, got {version}')
     subprocess.run([supabase, 'init', '--yes'], cwd=output, check=True)
     config_path = output / 'supabase/config.toml'
-    config_path.write_text(disable_email_confirmation(config_path.read_text(encoding='utf-8')),
-                           encoding='utf-8')
+    config = disable_email_confirmation(config_path.read_text(encoding='utf-8'))
+    config_path.write_text(enable_disposable_totp(config), encoding='utf-8')
     subprocess.run([supabase, 'start', '-x', 'studio,analytics,imgproxy'], cwd=output, check=True,
                    stdout=subprocess.DEVNULL)
     print('Local Supabase is running at http://127.0.0.1:54321.')
