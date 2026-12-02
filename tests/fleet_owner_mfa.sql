@@ -26,6 +26,7 @@ DECLARE
   owner_a constant uuid := '632c86fd-00a6-4d08-975a-cf6d7bb02201';
   manager_a constant uuid := '632c86fd-00a6-4d08-975a-cf6d7bb02202';
   claims jsonb;
+  fleet_a_document text := fleet_a || '/' || fleet_a || '/123456789012.pdf';
 BEGIN
   PERFORM set_config('request.jwt.claim.sub', owner_a::text, true);
   FOREACH claims IN ARRAY ARRAY['{}'::jsonb, '{"aal":"aal1"}'::jsonb] LOOP
@@ -36,6 +37,9 @@ BEGIN
     END IF;
     IF EXISTS (SELECT FROM public.vehicles WHERE company_id = fleet_a)
        OR EXISTS (SELECT FROM public.list_company_members(fleet_a))
+       OR EXISTS (SELECT FROM public.company_subscriptions WHERE company_id = fleet_a)
+       OR fleet_qa_private.can_access_document_object(fleet_a_document, false)
+       OR garage_private.is_fleet_manager(fleet_a)
        OR EXISTS (SELECT FROM public.fleet_access_audit WHERE company_id = fleet_a) THEN
       RAISE EXCEPTION 'Owner without AAL2 can read privileged Fleet data';
     END IF;
@@ -55,7 +59,9 @@ BEGIN
   PERFORM set_config('request.jwt.claims', '{"aal":"aal2"}', true);
   UPDATE public.vehicles SET notes = 'AAL2 verified' WHERE company_id = fleet_a;
   IF NOT FOUND OR (SELECT count(*) FROM public.list_company_members(fleet_a)) <> 2
-     OR NOT EXISTS (SELECT FROM public.fleet_access_audit WHERE company_id = fleet_a) THEN
+     OR NOT EXISTS (SELECT FROM public.fleet_access_audit WHERE company_id = fleet_a)
+     OR NOT fleet_qa_private.can_access_document_object(fleet_a_document, true)
+     OR NOT garage_private.is_fleet_manager(fleet_a) THEN
     RAISE EXCEPTION 'Verified owner lost Fleet permissions';
   END IF;
   PERFORM public.create_company_invite(fleet_a, 'mfa-invite@example.invalid', 'viewer');
@@ -63,7 +69,9 @@ BEGIN
   PERFORM set_config('request.jwt.claim.sub', manager_a::text, true);
   PERFORM set_config('request.jwt.claims', '{"aal":"aal1"}', true);
   UPDATE public.vehicles SET notes = 'Manager access preserved' WHERE company_id = fleet_a;
-  IF NOT FOUND OR EXISTS (SELECT FROM public.vehicles WHERE company_id = fleet_b) THEN
+  IF NOT FOUND OR EXISTS (SELECT FROM public.vehicles WHERE company_id = fleet_b)
+     OR NOT fleet_qa_private.can_access_document_object(fleet_a_document, true)
+     OR NOT garage_private.is_fleet_manager(fleet_a) THEN
     RAISE EXCEPTION 'Manager permissions or tenant isolation regressed';
   END IF;
 END;
