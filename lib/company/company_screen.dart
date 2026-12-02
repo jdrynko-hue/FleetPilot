@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../auth/create_company_screen.dart';
+import '../core/app_config.dart';
 import '../core/constants.dart';
 import '../core/formatters.dart';
 import '../core/localization.dart';
@@ -13,6 +14,8 @@ import '../data/models.dart';
 import 'billing_screen.dart';
 import 'business_review_console_screen.dart';
 import 'business_verification_screen.dart';
+import 'fleet_audit_screen.dart';
+import 'fleet_audit_text.dart';
 
 class CompanyScreen extends StatefulWidget {
   const CompanyScreen({
@@ -408,11 +411,30 @@ class _CompanyScreenState extends State<CompanyScreen> {
   @override
   Widget build(BuildContext context) {
     final currentUserId = _repository.currentUser?.id;
+    final company = widget.company;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
       children: [
         Text(tr('company'), style: Theme.of(context).textTheme.headlineMedium),
+
+        if (AppConfig.fleetAuditEnabled && canManageForRole(company.role))
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.history),
+              title: Text(fleetAuditText().title),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => FleetAuditScreen(
+                    companyName: company.companyName,
+                    loadEvents: (before) =>
+                        _repository.fetchFleetAudit(company.companyId, before),
+                  ),
+                ),
+              ),
+            ),
+          ),
 
         FutureBuilder<bool>(
           future: _operatorAccess,

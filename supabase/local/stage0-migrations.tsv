@@ -34,3 +34,4 @@
 20261202000004_fleet_member_role_audit.sql	supabase/security_staging/fleet_member_role_audit.sql
 20261202000005_fleet_access_audit.sql	supabase/security_staging/fleet_access_audit.sql
 20261202000006_fleet_owner_mfa.sql	supabase/security_staging/fleet_owner_mfa.sql
+20261202000007_fleet_audit_feed.sql	supabase/security_staging/fleet_audit_feed.sql
