@@ -351,6 +351,7 @@ def main():
                 'password': credentials['password'],
                 'totp': replacement['totp']['secret'],
                 'earliest_code_time': int(time.time() // 30 + 1) * 30,
+                'company_id': company,
                 'event_id': str(UUID(change['id'])),
                 'issue_id': issue_id,
             }, fixture)
