@@ -1,0 +1,38 @@
+name: Garage billing end-to-end (QA Sandbox only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: garage-billing-hosted-sandbox-qa
+  cancel-in-progress: false
+
+jobs:
+  garage-billing-qa:
+    if: github.repository == 'jdrynko-hue/FleetPilot' && (github.ref == 'refs/heads/codex/garage-billing-reminders-qa' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    environment: garage-billing-sandbox-qa
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify Garage billing on hosted Supabase QA and Stripe Sandbox
+        env:
+          GARAGE_QA_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.GARAGE_QA_SUPABASE_PUBLISHABLE_KEY }}
+          GARAGE_QA_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.GARAGE_QA_SUPABASE_SERVICE_ROLE_KEY }}
+          GARAGE_QA_STRIPE_SECRET_KEY: ${{ secrets.GARAGE_QA_STRIPE_SECRET_KEY }}
+        run: node tests/garage_billing_sandbox_e2e.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: garage-billing-qa-result
+          path: garage-billing-qa-result.json
+          if-no-files-found: error
+          retention-days: 7
