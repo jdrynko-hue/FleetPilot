@@ -299,8 +299,8 @@ class FleetRepository {
     String companyId,
     FleetAuditEvent? before,
   ) async {
-    final userId = currentUser?.id;
-    if (userId == null) return [];
+    final session = _fleetAuditSession();
+    if (session == null) return [];
     final rows = await _client.rpc(
       'list_fleet_audit',
       params: {
@@ -312,10 +312,27 @@ class FleetRepository {
         },
       },
     );
-    if (currentUser?.id != userId) return [];
+    if (_fleetAuditSession() != session) return [];
     return (rows as List)
         .map((row) => FleetAuditEvent.fromJson((row as Map).cast<String, dynamic>()))
         .toList();
+  }
+
+  (String, String, String?)? _fleetAuditSession() {
+    final session = _client.auth.currentSession;
+    if (session == null) return null;
+    // Compare client session scope only. The server still authorizes the read.
+    try {
+      final claims = decodeJwt(session.accessToken).payload.claims;
+      final sessionId = claims['session_id'];
+      final assurance = claims['aal'];
+      if (sessionId is String && sessionId.isNotEmpty && assurance is String) {
+        return (session.user.id, sessionId, assurance);
+      }
+    } on AuthInvalidJwtException {
+      // Use the exact token when session claims are unavailable.
+    }
+    return (session.user.id, session.accessToken, null);
   }
 
   Future<List<CompanyMember>> fetchCompanyMembers(String companyId) async {

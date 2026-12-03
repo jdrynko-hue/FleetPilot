@@ -46,6 +46,39 @@ void main() {
     fixture.complete(request);
     expect(await pending, isEmpty);
   });
+
+  for (final change in [
+    (label: 'same-account sign-in', sessionId: 'new-session', assurance: 'aal2'),
+    (label: 'assurance downgrade', sessionId: 'initial-session', assurance: 'aal1'),
+  ]) {
+    test('A delayed Fleet audit response is discarded after ${change.label}', () async {
+      final fixture = _AuditFixture();
+      addTearDown(fixture.dispose);
+      await fixture.signIn(1);
+      final userId = fixture.client.auth.currentUser?.id;
+      final pending = FleetRepository(fixture.client).fetchFleetAudit('fleet-a', null);
+      final request = await fixture.started.future;
+
+      await fixture.signIn(1, sessionId: change.sessionId, assurance: change.assurance);
+      expect(fixture.client.auth.currentUser?.id, userId);
+      fixture.complete(request);
+      expect(await pending, isEmpty);
+    });
+  }
+
+  test('A refreshed token in the same Fleet audit session retains its response', () async {
+    final fixture = _AuditFixture();
+    addTearDown(fixture.dispose);
+    await fixture.signIn(1);
+    final token = fixture.client.auth.currentSession?.accessToken;
+    final pending = FleetRepository(fixture.client).fetchFleetAudit('fleet-a', null);
+    final request = await fixture.started.future;
+
+    await fixture.client.auth.refreshSession();
+    expect(fixture.client.auth.currentSession?.accessToken, isNot(token));
+    fixture.complete(request);
+    expect((await pending).single.id, 'event-id');
+  });
 }
 
 class _AuditFixture {
@@ -56,9 +89,17 @@ class _AuditFixture {
         final userId = '00000000-0000-4000-8000-00000000000$_account';
         String part(Object value) =>
             base64Url.encode(utf8.encode(jsonEncode(value))).replaceAll('=', '');
+        final claims = {
+          'sub': userId,
+          'role': 'authenticated',
+          'exp': expiry,
+          'jti': 'fixture-token-${++_tokenCounter}',
+          'session_id': _sessionId,
+          'aal': _assurance,
+        };
         return _json({
           'access_token': '${part({'alg': 'HS256', 'typ': 'JWT'})}.'
-              '${part({'sub': userId, 'role': 'authenticated', 'exp': expiry})}.fixture',
+              '${part(claims)}.Zml4dHVyZQ',
           'refresh_token': 'fixture-only',
           'token_type': 'bearer',
           'expires_in': 3600,
@@ -89,9 +130,18 @@ class _AuditFixture {
   final started = Completer<http.Request>();
   final response = Completer<http.Response>();
   int _account = 1;
+  int _tokenCounter = 0;
+  String _sessionId = '';
+  String _assurance = '';
 
-  Future<void> signIn(int account) async {
+  Future<void> signIn(
+    int account, {
+    String sessionId = 'initial-session',
+    String assurance = 'aal2',
+  }) async {
     _account = account;
+    _sessionId = sessionId;
+    _assurance = assurance;
     await client.auth.signInWithPassword(
       email: 'fixture$account@example.invalid',
       password: 'fixture-only',
