@@ -2,14 +2,14 @@
 
 ## 1. Podsumowanie
 
-Ostatnia aktualizacja **22:57 GMT**. Zweryfikowano sumy SHA-256 paczki i przygotowano osobny draft na bazie commita `d387874` z PR #299. Lokalny zestaw Node po imporcie ekranu zaliczył 150 testów. Harmonogram obsługuje wznowienia co godzinę od 23:00 do 06:00.
+Ostatnia aktualizacja **22:59 GMT**. Zweryfikowano sumy SHA-256 paczki i przygotowano osobny draft na bazie commita `d387874` z PR #299. Lokalny zestaw Node po imporcie ekranu zaliczył 150 testów. Harmonogram obsługuje wznowienia co godzinę od 23:00 do 06:00.
 
 ## 2. Zadania
 
 | Zadanie | Status | Dowód | Uwagi |
 |---|---|---|---|
-| Z1 Ekran zakupu | ZROBIONE, NIETESTOWANE | [Draft #300](https://github.com/jdrynko-hue/FleetPilot/pull/300) | Node 150/150, ekran Flutter 27/27. Pełna regresja i build w toku. |
-| Z2 Próba na schemacie produkcji | POMINIĘTE | — | W kolejce po Z1. |
+| Z1 Ekran zakupu | ZROBIONE, NIETESTOWANE | [Draft #300](https://github.com/jdrynko-hue/FleetPilot/pull/300) | Node 150/150, Flutter lokalnie 1136 zaliczonych i 1 pominięty, ekran 27/27. Build z flagami QA wytworzony. Ponowne CI w toku. |
+| Z2 Próba na schemacie produkcji | POMINIĘTE | — | Rozpoczęty po lokalnej weryfikacji Z1. Produkcja tylko do odczytu. |
 | Z3 Rekordy past_due sprzed migracji | POMINIĘTE | — | W kolejce po Z2. |
 | Z4 Zrzuty ekranu | POMINIĘTE | — | W kolejce po Z3. |
 | Z5 Macierz rynków | POMINIĘTE | — | W kolejce po Z4. |
@@ -25,6 +25,12 @@ Pierwszy Flutter CI zgłosił `Found 0 widgets with key [garage_billing_trial]`.
 ## 4. Wyniki
 
 Rozpakowano paczkę i potwierdzono wszystkie dziewięć wpisów manifestu. Wstępny import objął pliki ekranu, flagę, wpis menu właściciela i uruchomienie testu kontraktu w CI.
+
+### Z1. Ekran zakupu Garage
+
+Flutter 3.50.1 i Dart 3.14.0 z przypiętego toolchainu. Analiza zakończyła się bez błędów i ostrzeżeń, z 10 709 komunikatami w kategorii info. Po korekcie 27 testów ekranu, w tym scenariusze 320 px w 12 językach, zakończyło się powodzeniem. Cały lokalny zestaw zaliczył 1136 testów i pominął 1. Kompilacja web z flagami Garage i Ecosystem QA wygenerowała `build/web/main.dart.js`. [Ponowne CI](https://github.com/jdrynko-hue/FleetPilot/actions/runs/47222697940)
+
+Funkcja wysyła Stripe adres `/app/?portal=garage&garage_billing=success&session_id={CHECKOUT_SESSION_ID}`. Aplikacja interpretuje `portal=garage`. Przy jednym warsztacie przechodzi do jego modułu, a potwierdzenie zakupu jest wyświetlane po wejściu w **Więcej → Subskrypcja**. Historia checkoutu nie otwiera ekranu subskrypcji automatycznie. Przy wielu warsztatach użytkownik wybiera warsztat. To sprawdzenie kodu i testu bannera, bez rzeczywistego przekierowania Stripe w nocy. [Funkcja Checkout](https://github.com/jdrynko-hue/FleetPilot/blob/d387874da0baac1e3dce7311e5269be453577809/supabase/functions/flotaryx-garage-billing/index.ts#L202)
 
 ## 5. Do decyzji właściciela
 
