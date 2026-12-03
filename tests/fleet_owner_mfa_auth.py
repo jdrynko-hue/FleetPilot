@@ -20,18 +20,21 @@ class AuthRequestError(RuntimeError):
         self.status = status
 
 
-def call(api, key, path, payload=None, token=None, method=None, *, return_rows=False):
-    headers = {'apikey': key, 'Content-Type': 'application/json'}
+def call(api, key, path, payload=None, token=None, method=None, *,
+         return_rows=False, content_type='application/json', raw_response=False):
+    headers = {'apikey': key, 'Content-Type': content_type}
     if return_rows:
         headers['Prefer'] = 'return=representation'
     if token:
         headers['Authorization'] = 'Bearer ' + token
-    request = Request(
-        api + path, headers=headers, method=method,
-        data=None if payload is None else json.dumps(payload).encode(),
-    )
+    data = payload
+    if payload is not None and content_type == 'application/json':
+        data = json.dumps(payload).encode()
+    request = Request(api + path, headers=headers, method=method, data=data)
     try:
         with urlopen(request, timeout=15) as response:
+            if raw_response:
+                return response.read()
             return None if response.status == 204 else json.load(response)
     except HTTPError as error:
         try:
@@ -44,6 +47,41 @@ def call(api, key, path, payload=None, token=None, method=None, *, return_rows=F
         ) else ''
         raise AuthRequestError(path, error.code, detail) from None
 
+
+
+def verify_fleet_document_access(api, key, company, vehicle, restored, first_factor, outsider):
+    object_name = f'{company}/{str(UUID(vehicle))}/1764714000000000.pdf'
+    document = 'fleetpilot-documents/' + object_name
+    bucket_path = '/storage/v1/object/'
+    upload = bucket_path + document
+    download = bucket_path + 'authenticated/' + document
+    sign = bucket_path + 'sign/' + document
+    pdf = b'%PDF-1.4\n%%EOF\n'
+
+    def expect_denied(operation, account, path, **options):
+        try:
+            call(api, key, path, **options)
+        except AuthRequestError as error:
+            # Storage API versions can wrap permission errors as 400 or hide
+            # private objects with 404. The identical owner request must pass.
+            if error.status not in {400, 401, 403, 404}:
+                raise
+        else:
+            raise AssertionError(f'{account} unexpectedly performed {operation}')
+
+    for account, token in (('password-only owner', first_factor), ('outside account', outsider)):
+        expect_denied('document upload', account, upload, payload=pdf, token=token,
+                      content_type='application/pdf')
+
+    call(api, key, upload, payload=pdf, token=restored, content_type='application/pdf')
+    assert call(api, key, download, token=restored, raw_response=True) == pdf
+    assert call(api, key, sign, {'expiresIn': 120}, restored)['signedURL']
+
+    for account, token in (('password-only owner', first_factor), ('outside account', outsider)):
+        expect_denied('document download', account, download, token=token, raw_response=True)
+        expect_denied('signed URL creation', account, sign, payload={'expiresIn': 120}, token=token)
+
+    print('PASS: Fleet Storage upload, exact download and signed URL allowed for AAL2 owner; AAL1 owner and outsider denied.')
 
 def totp(secret):
     remaining = 30 - (time.time() % 30)
@@ -174,6 +212,8 @@ def main():
     })['access_token']
     assert request(audit_path, audit_params, outsider) == []
     print('PASS: real Fleet audit event via PostgREST, owner MFA and outsider isolation.')
+
+    verify_fleet_document_access(api, key, company, vehicle['id'], restored, first_factor, outsider)
 
 
 if __name__ == '__main__':
