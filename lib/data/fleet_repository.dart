@@ -324,8 +324,8 @@ class FleetRepository {
     // Compare client session scope only. The server still authorizes the read.
     try {
       final claims = decodeJwt(session.accessToken).payload.claims;
-      final sessionId = claims?['session_id'];
-      final assurance = claims?['aal'];
+      final sessionId = claims['session_id'];
+      final assurance = claims['aal'];
       if (sessionId is String && sessionId.isNotEmpty && assurance is String) {
         return (session.user.id, sessionId, assurance);
       }
