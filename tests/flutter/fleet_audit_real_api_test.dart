@@ -81,7 +81,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     AppLocale.language.value = 'en';
 
-    Future<void> see(Finder finder, String phase) async {
+    Future<void> until(bool Function() ready, String phase) async {
       for (var i = 0; i < 250; i++) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 40)),
@@ -89,11 +89,15 @@ void main() {
         await tester.pump(const Duration(milliseconds: 35));
         final error = tester.takeException();
         if (error != null) throw TestFailure('$phase: $error');
-        if (finder.evaluate().isNotEmpty) return;
+        if (ready()) return;
       }
       throw TestFailure('Timed out: $phase');
     }
 
+    Future<void> see(Finder finder, String phase) =>
+        until(() => finder.evaluate().isNotEmpty, phase);
+
+    final auth = Supabase.instance.client.auth;
     await tester.pumpWidget(const FleetPilotApp());
     await see(find.byType(LoginScreen), 'Fleet login');
     await tester.enterText(
@@ -108,6 +112,8 @@ void main() {
     await see(mfa, 'password-only owner sees MFA');
     expect(find.byType(FleetAuditScreen), findsNothing);
     expect(find.text('Audit log'), findsNothing);
+    expect(auth.mfa.getAuthenticatorAssuranceLevel().currentLevel,
+        AuthenticatorAssuranceLevels.aal1);
     final codeInput = find.descendant(of: mfa, matching: find.byType(TextField));
     await see(codeInput, 'enrolled TOTP factor becomes ready');
 
@@ -145,6 +151,8 @@ print(totp(data['totp']))
     ).hitTestable();
     await see(company, 'Fleet navigation becomes available with MFA');
     expect(mfa, findsNothing);
+    expect(auth.mfa.getAuthenticatorAssuranceLevel().currentLevel,
+        AuthenticatorAssuranceLevels.aal2);
     await tester.tap(company);
     await tester.pump();
     final audit = find.widgetWithText(ListTile, 'Audit log');
@@ -163,12 +171,15 @@ print(totp(data['totp']))
     ));
     final issueId = fixture['issue_id'] as String;
     await see(find.textContaining(issueId), 'event details identify the seeded issue');
-    print('PASS: real Fleet login and TOTP open the audit and render the synthetic issue event.');
-
-    await tester.runAsync(() => Supabase.instance.client.auth.signOut());
+    await tester.runAsync(auth.signOut);
     await see(find.byType(LoginScreen), 'logout returns to sign-in');
-    expect(find.byType(FleetAuditScreen), findsNothing);
+    await until(
+      () => find.byType(FleetAuditScreen).evaluate().isEmpty,
+      'private route is removed after the logout transition',
+    );
+    expect(auth.currentSession, isNull);
     expect(find.textContaining(issueId), findsNothing);
+    print('PASS: real Fleet sign-in, MFA, audit event rendering and logout route removal.');
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.runAsync(() async {
