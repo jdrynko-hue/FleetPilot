@@ -63,7 +63,7 @@ jobs:
         with:
           node-version: '24'
       - name: Test current Sandbox backend sources without external services
-        run: node --experimental-strip-types --test tests/checkout.test.mjs tests/billing-manage.test.mjs tests/webhook.test.mjs tests/landing_language_handoff.test.mjs tests/garage_billing.test.mjs tests/garage_webhook.test.mjs tests/garage_billing_sql_contract.test.mjs tests/garage_billing_grace_contract.test.mjs tests/garage_stripe_prices.test.mjs tests/reminders.test.mjs
+        run: node --experimental-strip-types --test tests/checkout.test.mjs tests/billing-manage.test.mjs tests/webhook.test.mjs tests/landing_language_handoff.test.mjs tests/garage_billing.test.mjs tests/garage_webhook.test.mjs tests/garage_billing_sql_contract.test.mjs tests/garage_billing_grace_contract.test.mjs tests/garage_billing_flutter_contract.test.mjs tests/garage_stripe_prices.test.mjs tests/reminders.test.mjs
 
   billing-reminders-postgres:
     runs-on: ubuntu-latest
@@ -162,6 +162,7 @@ jobs:
           flutter build web --release --no-web-resources-cdn --base-href "/app/"
           --dart-define=FLOTARYX_ECOSYSTEM_QA=true
           --dart-define=FLOTARYX_BOOKING_RECOVERY_QA=true
+          --dart-define=FLOTARYX_GARAGE_BILLING=true
           --dart-define=SUPABASE_URL=https://fyestmquqvkdebxxbcky.supabase.co
           --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_build_check_only
           --dart-define=QA_AUTH_CALLBACK_URL=https://flotaryx-qa-preview.fairdrake9.chatgpt.site/app/

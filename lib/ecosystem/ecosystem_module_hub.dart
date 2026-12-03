@@ -15,6 +15,9 @@ import '../garage/resource_calendar_repository.dart';
 import '../garage/resource_calendar_screen.dart';
 import '../garage/workshop_quotes_screen.dart';
 import '../garage/garage_ui_text.dart';
+import '../garage/garage_billing_repository.dart';
+import '../garage/garage_billing_screen.dart';
+import '../garage/garage_billing_text.dart';
 import '../garage/setup_guide.dart';
 import '../garage/garage_shell.dart';
 import '../garage/staff_invitation_screen.dart';
@@ -71,6 +74,15 @@ class EcosystemModuleHub extends StatelessWidget {
                     email: email, role: role),
             ),
 
+        if (destination.canConfigure && AppConfig.garageBillingEnabled)
+          GarageBillingText.get('title'): () =>
+            GarageBillingScreen.forRepository(
+              repository: GarageBillingRepository(client),
+              workspaceId: destination.workspaceId!,
+              country: destination.country,
+              canManage: destination.canConfigure,
+              returnedFromCheckout:
+                  Uri.base.queryParameters['garage_billing'] == 'success'),
         if (destination.canConfigure)
           GarageUiText.get('fleetConnections'): () =>
             GarageBridgeConnectionsScreen.forClient(client: client,

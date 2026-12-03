@@ -44,6 +44,22 @@ class AppConfig {
   static bool get ecosystemEnabled => ecosystemEnabledFor(supabaseUrl,
       qa: _ecosystemRequested, production: _productionRequested);
 
+  // Garage subscription page. Separate opt-in per backend, off by default, and
+  // only reachable when the Garage ecosystem itself is enabled for that backend.
+  static const _garageBillingQaRequested =
+      bool.fromEnvironment('FLOTARYX_GARAGE_BILLING');
+  static const _garageBillingProductionRequested =
+      bool.fromEnvironment('FLOTARYX_GARAGE_BILLING_PRODUCTION');
+  static bool garageBillingEnabledFor(String url, {bool qa = false,
+      bool production = false, bool qaBilling = false,
+      bool productionBilling = false}) =>
+      ecosystemEnabledFor(url, qa: qa && qaBilling,
+          production: production && productionBilling);
+  static bool get garageBillingEnabled => garageBillingEnabledFor(supabaseUrl,
+      qa: _ecosystemRequested, production: _productionRequested,
+      qaBilling: _garageBillingQaRequested,
+      productionBilling: _garageBillingProductionRequested);
+
   static bool get isConfigured =>
       supabaseUrl.trim().isNotEmpty && supabasePublishableKey.trim().isNotEmpty;
 }
