@@ -70,6 +70,7 @@ export async function run({ key, apply, confirmLive, fetchImpl = fetch, log = co
   if (!productId) {
     const product = await call('/products', new URLSearchParams({
       name: 'Flotaryx Garage', 'metadata[product]': 'garage',
+      tax_code: 'txcd_10103001',
       description: 'Flotaryx Garage workshop subscription, one workshop location',
     }));
     productId = product.id;

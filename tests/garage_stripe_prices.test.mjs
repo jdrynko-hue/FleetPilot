@@ -51,7 +51,9 @@ test('apply creates one product and 18 tax-exclusive prices with idempotency key
   const { fetchImpl, calls } = fakeStripe();
   const result = await run({ key: 'sk_test_x', apply: true, fetchImpl, log: quiet });
   assert.equal(result.created, 18);
-  assert.equal(calls.filter(c => c.path === '/v1/products').length, 1);
+  const products = calls.filter(c => c.path === '/v1/products');
+  assert.equal(products.length, 1);
+  assert.equal(products[0].body.get('tax_code'), 'txcd_10103001');
   const prices = calls.filter(c => c.path === '/v1/prices' && c.method === 'POST');
   assert.equal(prices.length, 18);
   for (const p of prices) {
