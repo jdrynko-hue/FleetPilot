@@ -104,7 +104,11 @@ jobs:
           psql "$local_db" -v ON_ERROR_STOP=1 -f tests/fleet_audit_retention.sql
           cat market-stage0-matrix.txt >> "$GITHUB_STEP_SUMMARY"
       - name: Rehearse backup restore with the current Fleet security schema
-        run: bash tests/database_restore/rehearse.sh market-security
+        env:
+          FLOTARYX_DISPOSABLE_AUDIT_UI_FIXTURE: ${{ runner.temp }}/fleet-audit-ui.json
+        run: |
+          bash tests/database_restore/rehearse.sh market-security
+          python3 -B tests/database_restore/verify_restored_login.py
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
