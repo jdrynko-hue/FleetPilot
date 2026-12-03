@@ -4,6 +4,8 @@
 
 Odtworzenie bazy syntetycznej w GitHub Actions zachowało dziennik Fleet, blokadę retencji, uprawnienia, bramkę MFA oraz scenariusze Garage i Booking. Skrypt przywraca kopię do osobnej bazy w tym samym jednorazowym środowisku i pomija rozszerzenie `pg_cron` wraz z jego schematem. [Skrypt próby](../tests/database_restore/rehearse.sh) · [Dowód z CI](https://github.com/jdrynko-hue/FleetPilot/actions/runs/46990596762/job/143856208309)
 
+Wariant `market-security` porównuje przed i po odtworzeniu powiązanie syntetycznego właściciela, jego zweryfikowanego TOTP i rzeczywistego wpisu audytu. Sprawdza obecność zapisanej danej uwierzytelniającej hasła. Dowód obejmuje rekordy bazy. Logowanie do odtworzonej instancji wymaga osobnego uruchomienia usługi Auth na bazie docelowej.
+
 Odbiór bieżącej kopii hostowanego QA pozostaje otwarty. Panel kopii wymagał zalogowania. Dostępność i czas utworzenia fizycznej kopii, identyfikator odtworzonego projektu i czas odtworzenia nie są potwierdzone.
 
 ## Próba na kopii hostowanej
