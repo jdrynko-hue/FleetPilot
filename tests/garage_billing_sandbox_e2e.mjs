@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const qa = 'https://fyestmquqvkdebxxbcky.supabase.co';
@@ -107,14 +107,61 @@ async function createOwner() {
     key: publicKey, token: session.access_token, status: 201, headers: { Prefer: 'return=minimal' },
     body: { id: workspace, owner_user_id: owner.id, name: tag, country: 'GB', currency: 'GBP' },
   });
-  return session.access_token;
+  return { id: owner.id, token: session.access_token };
+}
+
+async function testTolerance(ownerId, price, customer, active, activeClock, cases) {
+  const { PGlite } = await import('@electric-sql/pglite');
+  const db = new PGlite();
+  const realNow = Date.now;
+  try {
+    for (const path of ['tests/garage_billing_reminders_fixture.sql',
+      'supabase/migrations/20261203130000_flotaryx_garage_billing_production.sql']) {
+      await db.exec(await readFile(new URL(`../${path}`, import.meta.url), 'utf8'));
+    }
+    await db.exec("UPDATE garage_private.billing_settings SET billing_mode = 'test'");
+    await db.query("INSERT INTO public.garage_workspaces (id,owner_user_id,name,country,currency) VALUES ($1,$2,$3,'GB','GBP')",
+      [workspace, ownerId, tag]);
+    await db.query("INSERT INTO garage_private.billing_prices (stripe_price_id,plan_code,currency,billing_interval,stripe_mode) VALUES ($1,'starter','gbp','month','test')", [price]);
+    await db.query("SELECT set_config('request.jwt.claim.role','service_role',false)");
+    await db.query("SELECT public.garage_billing_save_customer($1,'test',$2)", [workspace, customer]);
+
+    async function apply(snapshot, clockTime) {
+      Date.now = () => clockTime * 1000;
+      await db.query("SELECT set_config('request.jwt.claim.role','service_role',false)");
+      const periodEnd = snapshot.items?.data?.[0]?.current_period_end ?? snapshot.current_period_end;
+      assert.ok(Number.isSafeInteger(periodEnd), 'Stripe snapshot did not include a billing period');
+      const { rows: [saved] } = await db.query(`SELECT public.garage_billing_apply_subscription_event(
+        $1, 'customer.subscription.updated', 'test', $2, $3, $4, $5, $6, $7, $8, false, now()) AS result`,
+      [`evt_QAGarage${randomBytes(12).toString('hex')}`, workspace, customer, snapshot.id, price, snapshot.status,
+        iso(snapshot.trial_end), iso(periodEnd)]);
+      assert.ok(saved.result === 'applied', 'Isolated PostgreSQL did not accept the Stripe snapshot');
+    }
+
+    await apply(active, activeClock);
+    for (const entry of cases) {
+      await apply(entry.snapshot, entry.clock);
+      await db.query("SELECT set_config('request.jwt.claim.role','authenticated',false), set_config('request.jwt.claim.sub',$1,false)", [ownerId]);
+      await db.exec('SET ROLE authenticated');
+      const { rows: [result] } = await db.query('SELECT extract(epoch FROM now())::int AS clock, public.garage_workspace_entitlement($1) AS access', [workspace]);
+      await db.exec('RESET ROLE');
+      assert.ok(result.clock === entry.clock && result.access.status === 'past_due'
+        && result.access.payment_issue === true, 'Isolated owner RPC differs from the Stripe clock or status');
+      entry.result.entitled = result.access.entitled;
+      entry.result.stripeCurrentPeriodEnd = result.access.current_period_end;
+    }
+    return cases.map(entry => entry.result);
+  } finally {
+    Date.now = realNow;
+    await db.close();
+  }
 }
 
 try {
   const price = await verifySandbox();
   stage = 'Create synthetic Garage owner and workshop';
   const owner = await createOwner();
-  const entitlement = () => rpc('garage_workspace_entitlement', { p_workspace: workspace }, owner);
+  const entitlement = () => rpc('garage_workspace_entitlement', { p_workspace: workspace }, owner.token);
   const statusIs = value => state => state.status === value;
   const initial = Math.floor(Date.now() / 1000);
   clock = sandboxObject(await stripe('test_helpers/test_clocks', { name: tag, frozen_time: String(initial) }), 'clock');
@@ -137,16 +184,19 @@ try {
   evidence.steps.push({ stage, subscription: trial.id, status: trialAccess.status, entitled: trialAccess.entitled });
 
   stage = 'Paid renewal and hosted Checkout conflict';
-  await advance(trial.trial_end + 2 * hour);
+  const activeClock = await advance(trial.trial_end + 24 * hour);
   const subPath = `subscriptions/${trial.id}`;
   const active = await eventually('Stripe active subscription', async () => sandboxObject(await stripe(subPath), 'sub'), statusIs('active'));
+  assert.ok(/^in_[A-Za-z0-9]+$/.test(active.latest_invoice ?? ''), 'Missing paid Sandbox invoice ID');
+  const paidInvoice = sandboxObject(await stripe(`invoices/${active.latest_invoice}`), 'in');
+  assert.ok(paidInvoice.status === 'paid' && paidInvoice.amount_paid > 0, 'Missing first paid Sandbox invoice');
   assert.ok((await eventually(stage, entitlement, statusIs('active'))).entitled === true, 'Expected active Garage entitlement');
   const conflict = await supabase('/functions/v1/flotaryx-garage-billing', {
-    key: publicKey, token: owner, status: 409,
+    key: publicKey, token: owner.token, status: 409,
     body: { action: 'checkout', workspace_id: workspace, plan_code: 'starter', billing_interval: 'month' },
   });
   assert.ok(conflict?.error === 'This workshop already has a subscription. Use the billing portal.', 'The hosted 409 did not report a duplicate subscription');
-  evidence.steps.push({ stage, http: 409, message: conflict.error });
+  evidence.steps.push({ stage, http: 409, message: conflict.error, paidInvoice: paidInvoice.id });
 
   stage = 'Failed renewal and two-day Garage tolerance';
   const ended = active.items?.data?.[0]?.current_period_end ?? active.current_period_end;
@@ -160,25 +210,16 @@ try {
     assert.ok(/^in_[A-Za-z0-9]+$/.test(overdue.latest_invoice ?? ''), 'Missing Sandbox renewal invoice ID');
     const invoice = sandboxObject(await stripe(`invoices/${overdue.latest_invoice}`), 'in');
     assert.ok(invoice.attempt_count > 0 && invoice.status === 'open' && invoice.amount_remaining > 0, 'Missing attempted, unpaid Sandbox invoice');
-    assert.ok((await eventually('hosted Garage past_due', entitlement, statusIs('past_due'))).payment_issue === true, 'Missing payment issue');
-
-    // Hosted PostgreSQL keeps wall time. Project the elapsed test-clock time
-    // onto this synthetic workshop through the test-mode service-role RPC.
-    const periodEnd = iso(Math.floor(Date.now() / 1000) - (frozen.frozen_time - ended));
-    const saved = await rpc('garage_billing_apply_subscription_event', {
-      p_event_id: `evt_QAGarage${randomBytes(12).toString('hex')}`, p_event_type: 'qa.test_clock.projection',
-      p_mode: 'test', p_workspace: workspace, p_customer: customer.id, p_subscription: overdue.id,
-      p_price: price, p_status: overdue.status, p_trial_end: iso(trial.trial_end), p_period_end: periodEnd,
-      p_cancel_at_period_end: false, p_observed_at: new Date().toISOString(),
-    });
-    assert.ok(saved === 'applied', 'Test-clock projection did not apply');
-    const access = await entitlement();
-    assert.ok(access.status === 'past_due' && access.payment_issue === true
-      && Date.parse(access.current_period_end) === Date.parse(periodEnd), 'Unexpected hosted state after test-clock projection');
-    cases.push({ hours, expected, entitled: access.entitled, invoice: invoice.id, clock: frozen.frozen_time });
+    const hosted = await eventually('hosted Garage past_due', entitlement, statusIs('past_due'));
+    assert.ok(hosted.payment_issue === true, 'Missing payment issue');
+    // Supabase QA uses wall time. Replay verified Stripe snapshots locally
+    // with PostgreSQL on the Sandbox clock, preserving the Stripe period dates.
+    cases.push({ snapshot: overdue, clock: frozen.frozen_time,
+      result: { hours, expected, invoice: invoice.id, clock: iso(frozen.frozen_time), hostedStatus: hosted.status } });
   }
-  evidence.steps.push({ stage, paidPeriodEnd: iso(ended), cases });
-  assert.ok(cases.every(check => check.expected === check.entitled), 'Garage past_due entitlement differs from the two-day rule');
+  const results = await testTolerance(owner.id, price, customer.id, active, activeClock.frozen_time, cases);
+  evidence.steps.push({ stage, paidPeriodEnd: iso(ended), cases: results });
+  assert.ok(results.every(check => check.expected === check.entitled), 'Garage past_due entitlement differs from the two-day rule');
   evidence.result = 'PASS';
 } catch (error) {
   evidence.result = 'FAIL';

@@ -23,6 +23,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - run: npm install --no-save --no-package-lock --ignore-scripts @electric-sql/pglite@0.3.15
       - name: Verify Garage billing on hosted Supabase QA and Stripe Sandbox
         env:
           GARAGE_QA_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.GARAGE_QA_SUPABASE_PUBLISHABLE_KEY }}
