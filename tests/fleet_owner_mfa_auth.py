@@ -48,7 +48,6 @@ def call(api, key, path, payload=None, token=None, method=None, *,
         raise AuthRequestError(path, error.code, detail) from None
 
 
-
 def verify_fleet_document_access(api, key, company, vehicle, restored, first_factor, outsider):
     object_name = f'{company}/{str(UUID(vehicle))}/1764714000000000.pdf'
     document = 'fleetpilot-documents/' + object_name
@@ -81,7 +80,41 @@ def verify_fleet_document_access(api, key, company, vehicle, restored, first_fac
         expect_denied('document download', account, download, token=token, raw_response=True)
         expect_denied('signed URL creation', account, sign, payload={'expiresIn': 120}, token=token)
 
-    print('PASS: Fleet Storage upload, exact download and signed URL allowed for AAL2 owner; AAL1 owner and outsider denied.')
+    print('PASS: Fleet Storage upload, exact download and signed URL allowed for AAL2 owner; AAL1 owner and AAL2 outsider denied.')
+
+def verify_fleet_garage_access(request, company, shop, issue, owner, password_only, outsider, workshop):
+    rpc = '/rest/v1/rpc/'
+    connection = {'p_company': company, 'p_shop': shop}
+    work_request = {**connection, 'p_issue': issue}
+
+    def expect_forbidden(name, params, token):
+        try:
+            request(rpc + name, params, token)
+        except AuthRequestError as error:
+            if error.status != 403:
+                raise
+        else:
+            raise AssertionError(f'{name} unexpectedly allowed for a restricted account')
+
+    for token in (password_only, outsider, workshop):
+        expect_forbidden('garage_fleet_request_connection', connection, token)
+    connection_id = str(UUID(request(rpc + 'garage_fleet_request_connection', connection, owner)))
+    assert request(rpc + 'garage_fleet_accept_connection', connection, workshop) == connection_id
+
+    for token in (password_only, outsider, workshop):
+        expect_forbidden('garage_fleet_send_request', work_request, token)
+    request_id = str(UUID(request(rpc + 'garage_fleet_send_request', work_request, owner)))
+
+    list_requests = rpc + 'garage_fleet_requests_for_me'
+    for token in (owner, workshop):
+        rows = request(list_requests, {}, token)
+        assert len(rows) == 1 and rows[0]['request_id'] == request_id
+        assert rows[0]['company_id'] == company and rows[0]['workspace_id'] == shop
+    for token in (password_only, outsider):
+        assert request(list_requests, {}, token) == []
+        expect_forbidden('garage_fleet_snapshot', {'p_request': request_id}, token)
+
+    print('PASS: Fleet–Garage connection, issue sharing and request visibility respect owner MFA and membership.')
 
 def totp(secret):
     remaining = 30 - (time.time() % 30)
@@ -206,14 +239,37 @@ def main():
 
     first_factor = request('/auth/v1/token?grant_type=password', credentials)['access_token']
     assert request(audit_path, audit_params, first_factor) == []
-    outsider = request('/auth/v1/signup', {
-        'email': f'fleet-audit-outsider-{uuid4().hex}@example.com',
-        'password': 'Qa9!' + secrets.token_urlsafe(24),
-    })['access_token']
-    assert request(audit_path, audit_params, outsider) == []
-    print('PASS: real Fleet audit event via PostgREST, owner MFA and outsider isolation.')
+    def signup(label):
+        return request('/auth/v1/signup', {
+            'email': f'fleet-{label}-{uuid4().hex}@example.com',
+            'password': 'Qa9!' + secrets.token_urlsafe(24),
+        })
 
-    verify_fleet_document_access(api, key, company, vehicle['id'], restored, first_factor, outsider)
+    outsider = signup('audit-outsider')['access_token']
+    assert request(audit_path, audit_params, outsider) == []
+    outsider_factor = enroll('Disposable outside authenticator', outsider)
+    verified_outsider = verify(outsider_factor, outsider)['access_token']
+    assert request(audit_path, audit_params, verified_outsider) == []
+    print('PASS: real Fleet audit event via PostgREST, owner MFA and outsider isolation after MFA.')
+
+    verify_fleet_document_access(api, key, company, vehicle['id'], restored, first_factor, verified_outsider)
+
+    workshop = signup('workshop-owner')
+    shop = call(api, key, '/rest/v1/garage_workspaces', {
+        'owner_user_id': workshop['user']['id'],
+        'name': 'Disposable MFA workshop',
+        'country': 'GB',
+        'currency': 'GBP',
+    }, workshop['access_token'], return_rows=True)[0]
+    open_issue = call(api, key, '/rest/v1/issues', {
+        'company_id': company,
+        'vehicle_id': vehicle['id'],
+        'title': 'Disposable Fleet–Garage MFA access',
+    }, restored, return_rows=True)[0]
+    verify_fleet_garage_access(
+        request, company, shop['id'], open_issue['id'],
+        restored, first_factor, verified_outsider, workshop['access_token'],
+    )
 
 
 if __name__ == '__main__':
