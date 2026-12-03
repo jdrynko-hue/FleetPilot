@@ -17,6 +17,8 @@ Odbiór bieżącej kopii hostowanego QA pozostaje otwarty. Panel kopii wymagał 
 
 ## Odczyt dziennego zadania retencji
 
+3 grudnia 2026 w prywatnym projekcie QA potwierdzono planowy przebieg zadania `flotaryx_fleet_audit_retention_daily`. Odczyt `cron.job_run_details` zwrócił `jobid=1`, `runid=1` i status `succeeded`. Początek `03:35:00.520247 GMT`, koniec `03:35:00.601422 GMT`, czas `0,081175 s`. Harmonogram `35 3 * * *` pozostawał aktywny w strefie GMT. Wynik pochodzi z odczytu metadanych.
+
 Po planowanym przebiegu porównaj identyfikator aktywnego zadania z jego metadanymi wykonania w tym samym projekcie. Status `succeeded` wraz z czasem rozpoczęcia odpowiadającym planowanemu terminowi potwierdza wykonanie. Brak wiersza albo inny status pozostawia wykonanie niepotwierdzone.
 
 ```sql
