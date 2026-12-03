@@ -272,5 +272,20 @@ def main():
     )
 
 
+    fixture_path = os.environ.get('FLOTARYX_DISPOSABLE_AUDIT_UI_FIXTURE')
+    if fixture_path:
+        # Used only by the following UI step on the same disposable CI runner.
+        with open(fixture_path, 'x', encoding='utf-8',
+                  opener=lambda path, flags: os.open(path, flags, 0o600)) as fixture:
+            json.dump({
+                'email': credentials['email'],
+                'password': credentials['password'],
+                'totp': replacement['totp']['secret'],
+                'earliest_code_time': int(time.time() // 30 + 1) * 30,
+                'event_id': str(UUID(change['id'])),
+                'issue_id': issue_id,
+            }, fixture)
+
+
 if __name__ == '__main__':
     main()
