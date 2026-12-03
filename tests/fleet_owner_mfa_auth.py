@@ -116,6 +116,73 @@ def verify_fleet_garage_access(request, company, shop, issue, owner, password_on
 
     print('PASS: Fleet–Garage connection, issue sharing and request visibility respect owner MFA and membership.')
 
+def verify_audit_role_matrix(api, key, signup, owner):
+    def rpc(name, params, token=owner):
+        return call(api, key, '/rest/v1/rpc/' + name, params, token)
+
+    def create_audited_fleet(label):
+        company = str(UUID(rpc('create_company_for_current_user', {
+            '_name': f'Disposable audit roles {label}', '_country': 'GB', '_currency': 'GBP',
+        })))
+        vehicle = call(api, key, '/rest/v1/vehicles', {
+            'company_id': company,
+            'registration': f'QA-AUDIT-ROLE-{label}',
+        }, owner, return_rows=True)[0]
+        issue = call(api, key, '/rest/v1/issues', {
+            'company_id': company,
+            'vehicle_id': vehicle['id'],
+            'title': f'Disposable audit role event {label}',
+        }, owner, return_rows=True)[0]
+        issue_id = str(UUID(issue['id']))
+        call(api, key, '/rest/v1/issues?id=eq.' + issue_id, {
+            'status': 'closed',
+        }, owner, method='PATCH')
+        return company, issue_id
+
+    def audit(company, token=owner):
+        return rpc('list_fleet_audit', {'p_company_id': company}, token)
+
+    fleet_a, issue_a = create_audited_fleet('A')
+    fleet_b, issue_b = create_audited_fleet('B')
+    assert any(event['source'] == 'issue' and event['subject_id'] == issue_b
+               for event in audit(fleet_b))
+
+    actors = {}
+    for role in ('admin', 'manager', 'viewer', 'driver'):
+        actor = signup('audit-' + role)
+        code = rpc('create_company_invite', {
+            '_company_id': fleet_a,
+            '_email': actor['user']['email'],
+            '_role': 'viewer' if role == 'manager' else role,
+        })
+        assert rpc('accept_company_invite', {'_invite_code': code}, actor['access_token']) == fleet_a
+        actors[role] = actor
+
+    manager = actors['manager']
+    manager_id = str(UUID(manager['user']['id']))
+    assert audit(fleet_a, manager['access_token']) == []
+    rpc('update_company_member_role', {
+        '_company_id': fleet_a, '_user_id': manager_id, '_role': 'manager',
+    })
+
+    admin_events = audit(fleet_a, actors['admin']['access_token'])
+    assert {event['source'] for event in admin_events} == {'access', 'issue', 'role'}
+    assert any(event['source'] == 'role' and event['subject_id'] == manager_id
+               and event['previous_value'] == 'viewer' and event['current_value'] == 'manager'
+               for event in admin_events)
+    manager_events = audit(fleet_a, manager['access_token'])
+    assert [(event['source'], event['subject_id']) for event in manager_events] == [('issue', issue_a)]
+    for role in ('viewer', 'driver'):
+        assert audit(fleet_a, actors[role]['access_token']) == []
+    for role, actor in actors.items():
+        assert audit(fleet_b, actor['access_token']) == [], f'{role} read another Fleet audit'
+
+    rpc('update_company_member_role', {
+        '_company_id': fleet_a, '_user_id': manager_id, '_role': 'viewer',
+    })
+    assert audit(fleet_a, manager['access_token']) == []
+    print('PASS: real Auth audit role matrix, other-Fleet denial and manager downgrade on the same session.')
+
 def totp(secret):
     remaining = 30 - (time.time() % 30)
     if remaining < 4:
@@ -270,6 +337,8 @@ def main():
         request, company, shop['id'], open_issue['id'],
         restored, first_factor, verified_outsider, workshop['access_token'],
     )
+
+    verify_audit_role_matrix(api, key, signup, verified_outsider)
 
 
     fixture_path = os.environ.get('FLOTARYX_DISPOSABLE_AUDIT_UI_FIXTURE')
