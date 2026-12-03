@@ -101,7 +101,9 @@ def main():
         for _ in range(60):
             try:
                 call(api, '', '/health')
-            except URLError:
+            except (URLError, ConnectionError):
+                if docker('inspect', '--format', '{{.State.Running}}', container) != 'true':
+                    raise RuntimeError('The restored Auth process exited during startup') from None
                 time.sleep(0.5)
             else:
                 break
