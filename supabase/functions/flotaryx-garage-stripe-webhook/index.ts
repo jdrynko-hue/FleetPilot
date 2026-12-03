@@ -111,6 +111,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
     // Newer API versions put the period on the item, older ones on the subscription.
     const periodEnd = iso(items[0].current_period_end) ?? iso(sub.current_period_end);
+    // Customer Portal can schedule cancellation with cancel_at alone.
+    const cancelAtPeriodEnd = sub.cancel_at_period_end === true ||
+      (sub.status !== 'canceled' && periodEnd !== null && iso(sub.cancel_at) === periodEnd);
 
     const saved = await fetch(`${supabaseUrl}/rest/v1/rpc/garage_billing_apply_subscription_event`, {
       method: 'POST',
@@ -119,7 +122,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         p_event_id: event.id, p_event_type: event.type, p_mode: mode, p_workspace: workspaceId,
         p_customer: customerId, p_subscription: subscriptionId, p_price: priceId, p_status: sub.status,
         p_trial_end: iso(sub.trial_end), p_period_end: periodEnd,
-        p_cancel_at_period_end: sub.cancel_at_period_end === true, p_observed_at: observedAt,
+        p_cancel_at_period_end: cancelAtPeriodEnd, p_observed_at: observedAt,
       }),
     });
     if (!saved.ok) {

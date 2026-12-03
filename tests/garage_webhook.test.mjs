@@ -88,6 +88,19 @@ test('a verified subscription snapshot is stored with the data read from Stripe'
   assert.ok(Date.parse(args.p_observed_at) > Date.now() - 5000);
 });
 
+test('portal cancellation uses the period end even when Stripe only sets cancel_at', async () => {
+  for (const [cancelAt, expected] of [[1796000000, true], [1796000600, false], [null, false]]) {
+    calls = [];
+    scenario.subscription = subscription({ status: 'active', cancel_at: cancelAt });
+    assert.equal((await send(subEvent())).status, 200);
+    assert.equal(rpcCall().p_cancel_at_period_end, expected);
+  }
+  scenario.subscription = subscription({ status: 'active', cancel_at_period_end: true });
+  calls = [];
+  assert.equal((await send(subEvent())).status, 200);
+  assert.equal(rpcCall().p_cancel_at_period_end, true);
+});
+
 test('checkout.session.completed is handled and must agree with the subscription', async () => {
   const completed = (ref) => event('checkout.session.completed',
     { mode: 'subscription', subscription: 'sub_mock', client_reference_id: ref, metadata: { product: 'garage' } });
