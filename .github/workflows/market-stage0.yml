@@ -19,6 +19,7 @@ on:
       - 'tests/fleet_role_matrix.sql'
       - 'tests/fleet_owner_mfa.sql'
       - 'tests/fleet_owner_mfa_auth.py'
+      - 'tests/flutter/fleet_audit_real_api_test.dart'
       - 'tests/qa_fleet_storage_local_tables.sql'
       - 'tests/qa_driver_rpc_local_schema.sql'
       - 'test/market_registry_test.dart'
@@ -98,11 +99,39 @@ jobs:
           echo "::add-mask::$service_role_key"
           FLOTARYX_DISPOSABLE_API="$api_url" FLOTARYX_DISPOSABLE_ANON="$anon_key" \
             FLOTARYX_DISPOSABLE_SERVICE_ROLE="$service_role_key" \
+            FLOTARYX_DISPOSABLE_AUDIT_UI_FIXTURE="$RUNNER_TEMP/fleet-audit-ui.json" \
             python3 -B tests/fleet_owner_mfa_auth.py
           psql "$local_db" -v ON_ERROR_STOP=1 -f tests/fleet_audit_retention.sql
           cat market-stage0-matrix.txt >> "$GITHUB_STEP_SUMMARY"
       - name: Rehearse backup restore with the current Fleet security schema
         run: bash tests/database_restore/rehearse.sh market-security
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.1'
+          cache: true
+      - name: Verify the Fleet audit screen with real Auth and PostgREST
+        shell: bash
+        run: |
+          set -euo pipefail
+          status="$(cd "$LOCAL_STAGE0_DIR" && supabase status -o env)"
+          api_url="$(sed -n 's/^API_URL="\([^"]*\)"$/\1/p' <<<"$status")"
+          anon_key="$(sed -n 's/^ANON_KEY="\([^"]*\)"$/\1/p' <<<"$status")"
+          if [[ -z "$anon_key" ]]; then
+            anon_key="$(sed -n 's/^PUBLISHABLE_KEY="\([^"]*\)"$/\1/p' <<<"$status")"
+          fi
+          [[ "$api_url" =~ ^http://127\.0\.0\.1:[0-9]+$ && -n "$anon_key" ]]
+          echo "::add-mask::$anon_key"
+          flutter --version --machine > "$RUNNER_TEMP/audit-flutter-toolchain.json"
+          python3 -B tools/verify_flutter_toolchain.py --actual "$RUNNER_TEMP/audit-flutter-toolchain.json"
+          flutter pub get
+          FLOTARYX_DISPOSABLE_API="$api_url" FLOTARYX_DISPOSABLE_ANON="$anon_key" \
+            FLOTARYX_DISPOSABLE_AUDIT_UI_FIXTURE="$RUNNER_TEMP/fleet-audit-ui.json" \
+            flutter test tests/flutter/fleet_audit_real_api_test.dart --reporter expanded \
+              --dart-define=SUPABASE_URL="$api_url" \
+              --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_build_check_only \
+              --dart-define=FLOTARYX_FLEET_AUDIT=true \
+              --dart-define=FLOTARYX_FLEET_OWNER_MFA=true
       - uses: actions/upload-artifact@v4
         with:
           name: market-stage0-matrix
@@ -112,6 +141,7 @@ jobs:
       - name: Stop the disposable Supabase project
         if: always()
         run: |
+          rm -f -- "$RUNNER_TEMP/fleet-audit-ui.json"
           if [[ -f "$LOCAL_STAGE0_DIR/supabase/config.toml" ]]; then
             cd "$LOCAL_STAGE0_DIR"
             supabase stop --no-backup
