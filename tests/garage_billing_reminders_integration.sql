@@ -94,7 +94,9 @@ BEGIN
  PERFORM pg_temp.check_that(public.garage_workspace_entitlement(gb)->>'entitled'='true','two-day grace applies');
  UPDATE garage_private.billing_subscriptions SET current_period_end=now()-interval '48 hours' WHERE workspace_id=gb;
  PERFORM pg_temp.check_that(public.garage_workspace_entitlement(gb)->>'entitled'='false','grace expires at two days');
- UPDATE garage_private.billing_subscriptions SET status='past_due' WHERE workspace_id=gb;
+ UPDATE garage_private.billing_subscriptions SET current_period_end=now()-interval '49 hours' WHERE workspace_id=gb;
+ PERFORM pg_temp.check_that(public.garage_workspace_entitlement(gb)->>'entitled'='false','active after two days has no entitlement');
+ UPDATE garage_private.billing_subscriptions SET status='past_due',current_period_end=now()+interval '30 days' WHERE workspace_id=gb;
  entitlement := public.garage_workspace_entitlement(gb);
  PERFORM pg_temp.check_that(entitlement->>'entitled'='false' AND entitlement->>'payment_issue'='true','past due has no entitlement');
  UPDATE garage_private.billing_subscriptions SET status='canceled' WHERE workspace_id=gb;

@@ -63,7 +63,7 @@ jobs:
         with:
           node-version: '24'
       - name: Test current Sandbox backend sources without external services
-        run: node --experimental-strip-types --test tests/checkout.test.mjs tests/billing-manage.test.mjs tests/webhook.test.mjs tests/landing_language_handoff.test.mjs tests/garage_billing.test.mjs tests/garage_webhook.test.mjs tests/garage_billing_sql_contract.test.mjs tests/garage_stripe_prices.test.mjs tests/reminders.test.mjs
+        run: node --experimental-strip-types --test tests/checkout.test.mjs tests/billing-manage.test.mjs tests/webhook.test.mjs tests/landing_language_handoff.test.mjs tests/garage_billing.test.mjs tests/garage_webhook.test.mjs tests/garage_billing_sql_contract.test.mjs tests/garage_billing_grace_contract.test.mjs tests/garage_stripe_prices.test.mjs tests/reminders.test.mjs
 
   billing-reminders-postgres:
     runs-on: ubuntu-latest
@@ -89,13 +89,15 @@ jobs:
       PGDATABASE: billing_disposable
     steps:
       - uses: actions/checkout@v4
-      - name: Exercise both migrations against disposable PostgreSQL
+      - name: Exercise baseline and grace migrations against disposable PostgreSQL
         run: |
           psql -v ON_ERROR_STOP=1 \
             -f tests/garage_billing_reminders_fixture.sql \
             -f supabase/migrations/20261203120000_flotaryx_production_email_reminders.sql \
             -f supabase/migrations/20261203130000_flotaryx_garage_billing_production.sql \
-            -f tests/garage_billing_reminders_integration.sql
+            -f tests/garage_billing_reminders_integration.sql \
+            -f supabase/migrations/20261203140000_flotaryx_garage_billing_past_due_grace.sql \
+            -f tests/garage_billing_grace.sql
 
   flutter:
     needs: qa-artifact-integrity

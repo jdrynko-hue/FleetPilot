@@ -24,10 +24,8 @@ jobs:
         with:
           node-version: '24'
       - run: npm install --no-save --no-package-lock --ignore-scripts @electric-sql/pglite@0.3.15
-      - name: Verify Garage billing on hosted Supabase QA and Stripe Sandbox
+      - name: Verify Garage billing with disposable PostgreSQL and Stripe Sandbox
         env:
-          GARAGE_QA_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.GARAGE_QA_SUPABASE_PUBLISHABLE_KEY }}
-          GARAGE_QA_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.GARAGE_QA_SUPABASE_SERVICE_ROLE_KEY }}
           GARAGE_QA_STRIPE_SECRET_KEY: ${{ secrets.GARAGE_QA_STRIPE_SECRET_KEY }}
         run: node tests/garage_billing_sandbox_e2e.mjs
       - uses: actions/upload-artifact@v4
