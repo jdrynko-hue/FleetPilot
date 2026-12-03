@@ -16,6 +16,15 @@ image="$(docker inspect --format '{{.Config.Image}}' "$container")"
 docker exec -i "$container" psql -X -U postgres -d postgres < "$script_dir/seed.sql"
 if [[ "${1:-single-session}" == market-security ]]; then
   docker exec -i "$container" psql -X -U postgres -d postgres < "$script_dir/security-seed.sql"
+  read_auth_snapshot() {
+    docker exec -i "$container" psql -XqAt -v ON_ERROR_STOP=1 -U postgres -d "$1" \
+      < "$script_dir/auth-owner-snapshot.sql"
+  }
+  source_auth_snapshot="$(read_auth_snapshot postgres)"
+  if [[ -z "$source_auth_snapshot" ]]; then
+    echo 'Expected one synthetic audit owner with a verified TOTP factor before restore.' >&2
+    exit 1
+  fi
 fi
 
 # Supabase config binds pg_cron to the service database. The rehearsal uses
@@ -29,4 +38,9 @@ docker exec -i "$container" pg_restore -U supabase_admin --single-transaction --
 docker exec -i "$container" psql -X -U postgres -d "$restored" < "$script_dir/verify.sql"
 if [[ "${1:-single-session}" == market-security ]]; then
   docker exec -i "$container" psql -X -U postgres -d "$restored" < "$script_dir/security-verify.sql"
+  if [[ "$(read_auth_snapshot "$restored")" != "$source_auth_snapshot" ]]; then
+    echo 'The synthetic Auth owner, verified factor or audit linkage changed after restore.' >&2
+    exit 1
+  fi
+  echo 'PASS: restored synthetic Auth owner, password credential, verified TOTP factor and audit linkage.'
 fi
