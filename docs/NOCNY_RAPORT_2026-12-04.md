@@ -2,14 +2,14 @@
 
 ## 1. Podsumowanie
 
-Ostatnia aktualizacja **00:08 GMT**. Zweryfikowano sumy SHA-256 paczki i przygotowano osobny draft na bazie commita `d387874` z PR #299. Lokalny zestaw Node po imporcie ekranu zaliczył 150 testów. Harmonogram obsługuje wznowienia co godzinę od 23:00 do 06:00.
+Ostatnia aktualizacja **00:11 GMT**. Zweryfikowano sumy SHA-256 paczki i przygotowano osobny draft na bazie commita `d387874` z PR #299. Lokalny zestaw Node po imporcie ekranu zaliczył 150 testów. Harmonogram obsługuje wznowienia co godzinę od 23:00 do 06:00.
 
 ## 2. Zadania
 
 | Zadanie | Status | Dowód | Uwagi |
 |---|---|---|---|
 | Z1 Ekran zakupu | ZROBIONE I PRZETESTOWANE | [Zielony CI](https://github.com/jdrynko-hue/FleetPilot/actions/runs/47223064208) | Node 150/150, Flutter lokalnie 1136 zaliczonych i 1 pominięty, ekran 27/27. Build z flagami QA wytworzony. Cały CI zaliczony. |
-| Z2 Próba na schemacie produkcji | POMINIĘTE | — | Odczyt katalogu zakończony w transakcjach READ ONLY. Trwa odtworzenie na PostgreSQL 17. |
+| Z2 Próba na schemacie produkcji | ZABLOKOWANE | [Wyniki](#z2-próba-migracji-na-schemacie-produkcji) | 3/3 migracje i worker zaliczone. Bramka wszystkich surowych testów SQL otwarta. |
 | Z3 Rekordy past_due sprzed migracji | POMINIĘTE | — | W kolejce po Z2. |
 | Z4 Zrzuty ekranu | POMINIĘTE | — | W kolejce po Z3. |
 | Z5 Macierz rynków | POMINIĘTE | — | W kolejce po Z4. |
@@ -32,6 +32,48 @@ Flutter 3.50.1 i Dart 3.14.0 z przypiętego toolchainu. Analiza zakończyła si�
 
 Funkcja wysyła Stripe adres `/app/?portal=garage&garage_billing=success&session_id={CHECKOUT_SESSION_ID}`. Aplikacja interpretuje `portal=garage`. Przy jednym warsztacie przechodzi do jego modułu, a potwierdzenie zakupu jest wyświetlane po wejściu w **Więcej → Subskrypcja**. Historia checkoutu nie otwiera ekranu subskrypcji automatycznie. Przy wielu warsztatach użytkownik wybiera warsztat. To sprawdzenie kodu i testu bannera, bez rzeczywistego przekierowania Stripe w nocy. [Funkcja Checkout](https://github.com/jdrynko-hue/FleetPilot/blob/d387874da0baac1e3dce7311e5269be453577809/supabase/functions/flotaryx-garage-billing/index.ts#L202)
 
+### Z2. Próba migracji na schemacie produkcji
+
+Metadane PostgreSQL 17.11 odczytano wyłącznie w transakcjach `READ ONLY` z `pg_catalog`. W izolowanym PostgreSQL 17.5 odtworzono 1434 pozycji, w tym 85 tabel, 132 funkcje, 65 polityk i 221 wpisów odtworzenia uprawnień. Zebrane definicje obiektów aplikacyjnych odtworzyły się bez błędu. Pierwsza próba uruchomienia natywnego PostgreSQL 17.12 przerwała się na `could not create any Unix-domain sockets`; użyto PostgreSQL w pamięci. W tym silniku brakowało rozszerzeń `extension "pg_stat_statements" is not available`, `extension "supabase_vault" is not available`, `extension "pg_cron" is not available`, `extension "pg_net" is not available`. Próba nie obejmuje konfiguracji usług zarządzanych przez te rozszerzenia ani danych z produkcji.
+
+| Migracja | Zastosowana czysto? | Błędy | Wniosek |
+|---|---|---|---|
+| `20261203120000` Fleet | Tak | Brak | Utworzono nowe RPC; kolejka przeszła próbę workera. |
+| `20261203130000` Garage Billing | Tak | Brak | Zależności z produkcji dostępne, odtwarzanie tabel i indeksów bez kolizji. |
+| `20261203140000` okres łaski | Tak | Brak | Dodanie kolumny i zastąpienie RPC wykonały się po poprzedniej migracji. |
+
+Worker z zaślepionym transportem obsłużył 34 wiadomości w `test` (partie 10/10/10/4) i 36 w `live` (25/9 oraz 2 po dodaniu pojazdu). Ponowne wywołania zwróciły 0, a 70 kluczy idempotencji było unikatowych. Potwierdzono PL i EN w `live`, EN w `test` i EN przy przekazaniu de do formatera. CHECK profilu dopuszcza tylko pl/en. Na pustym schemacie `EXPLAIN` CTE zwrócił koszt 70,68, skany indeksowe i bitmapowe, `LockRows`, `Limit` i `ModifyTable`. To szacunek planera bez pomiaru czasu i obciążenia.
+
+W odtworzonych grantach `claim` (test i live), `generate`, `complete` oraz zapis zdarzenia subskrypcji ma `service_role`. Odczyt `garage_workspace_entitlement` ma również `authenticated`, z kontrolą członkostwa w RPC. `anon` nie ma prawa wywołania żadnego z tych RPC.
+
+Wykonano 27 plików SQL osobno na jednorazowych klonach po migracjach. **0/27 surowych plików przeszło w tym układzie.** Duża część skryptów buduje własny stan bazowy, a pozostałe wymagają przygotowania danych, ról lub zgodności ze schematem QA. To pozostawia otwartą bramkę regresji na schemacie produkcji. Wyniki odtworzenia trzech migracji i workera są niezależnie potwierdzone. Surowe błędy poniżej mają zachowane komunikaty. Silnik zwrócił dodatkowo `# 1743: aborting transaction 2202` przy pracy z plikami testowymi.
+
+| Pliki w `tests/` | Pierwszy komunikat |
+|---|---|
+| `database_restore/seed.sql` | `syntax error at or near "\\"` |
+| `database_restore/verify.sql` | `Fleet relationships missing` |
+| `garage_assignment_rls.sql` | `function "require_mechanic_assignee" already exists with same argument types` |
+| `garage_billing_grace.sql`, `garage_billing_reminders_integration.sql` | `insert or update on table "garage_workspaces" violates foreign key constraint "garage_workspaces_owner_user_id_fkey"` |
+| `garage_billing_reminders_fixture.sql`, `garage_booking_incremental_upgrade.sql`, `garage_rls_isolation.sql` | `role "anon" already exists` |
+| `garage_booking_directory_qa.sql` | `relation "booking_postcode_districts" already exists` |
+| `garage_booking_recovery_rls.sql` | `permission denied for table garage_workspaces` |
+| `garage_consumer_bookings_rls.sql` | `relation "garage_booking_profiles" already exists` |
+| `garage_invites_diagnosis.sql` | `column "email" of relation "users" already exists` |
+| `garage_mechanic_roster_rls.sql` | `relation "garage_booking_resource_audit" already exists` |
+| `garage_quote_approval_rls.sql` | `relation "garage_quote_revisions" already exists` |
+| `garage_repairbridge_rls.sql`, `repairbridge_fleet_fixture.sql` | `relation "companies" already exists` |
+| `garage_resource_calendar_rls.sql` | `relation "garage_booking_open_hours" already exists` |
+| `garage_storage_operation_compat.sql` | `query returned no rows` |
+| `qa_driver_membership_isolation.sql` | `Fleet subscription is missing` |
+| `qa_driver_rpc_fixture.sql`, `qa_driver_rpc_local_schema.sql` | `column "check_type" of relation "driver_vehicle_checks" already exists` |
+| `qa_driver_rpc_isolation.sql` | `Manager permission required` |
+| `qa_fk_delete_parity.sql` | `Wrong composite FK delete action for qa_documents_vehicle_fk` |
+| `qa_fleet_auth_bootstrap.sql` | `schema "auth" already exists` |
+| `qa_fleet_rls_fixture.sql`, `qa_fleet_storage_local_tables.sql` | `relation "fleet_documents" already exists` |
+| `qa_fleet_rls_isolation.sql` | `Missing company-scoped integrity constraints` |
+
+Wniosek do premiery: wyjaśnić różnice FK i grantów wskazane przez skrypty QA przed decyzją o wdrożeniu. Testy repo uruchomione w ich własnych konfiguracjach mają osobny dowód. [Pełny CI draftu](https://github.com/jdrynko-hue/FleetPilot/actions/runs/47223064208)
+
 ## 5. Do decyzji właściciela
 
 Do uzupełnienia po przygotowaniu macierzy i planu.
@@ -42,4 +84,4 @@ Zadania Z2–Z7 w kolejce, status pierwszego zielonego CI podany przy Z1.
 
 ## 7. Posprzątane
 
-Przygotowanie środowisk jednorazowych w toku.
+Bazy Z2 zamknięte, pliki rozruchowe klastra natywnego usunięte. DDL i klony WASM przetwarzano wyłącznie w pamięci. Z2 używał zaślepionego transportu wiadomości.
