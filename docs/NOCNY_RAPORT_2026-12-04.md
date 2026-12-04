@@ -2,7 +2,7 @@
 
 ## 1. Podsumowanie
 
-Ostatnia aktualizacja **00:20 GMT**. Zweryfikowano sumy SHA-256 paczki i przygotowano osobny draft na bazie commita `d387874` z PR #299. Lokalny zestaw Node po imporcie ekranu zaliczył 150 testów. Harmonogram obsługuje wznowienia co godzinę od 23:00 do 06:00.
+Ostatnia aktualizacja **00:23 GMT**. Zweryfikowano sumy SHA-256 paczki i przygotowano osobny draft na bazie commita `d387874` z PR #299. Lokalny zestaw Node po imporcie ekranu zaliczył 150 testów. Harmonogram obsługuje wznowienia co godzinę od 23:00 do 06:00.
 
 ## 2. Zadania
 
@@ -13,7 +13,7 @@ Ostatnia aktualizacja **00:20 GMT**. Zweryfikowano sumy SHA-256 paczki i przygot
 | Z3 Rekordy past_due sprzed migracji | ZROBIONE I PRZETESTOWANE | [Asercje SQL](../tests/garage_billing_grace.sql) | Oba przypadki sprawdzone na syntetycznej bazie PostgreSQL 17.5. |
 | Z4 Zrzuty ekranu | ZROBIONE I PRZETESTOWANE | [Scenariusze Chromium](../tools/garage-billing-visual.mjs) | Lokalnie 42/42. Oczekiwanie na artefakt CI. |
 | Z5 Macierz rynków | ZROBIONE I PRZETESTOWANE | [Macierz](MARKET_MATRIX_DRAFT.md) | 87 wierszy dla 29 krajów i trzech modułów. 23 mapowania płatności zgodne między UI, funkcją Checkout i SQL Garage. |
-| Z6 Inwentaryzacja tłumaczeń | POMINIĘTE | — | W kolejce po Z5. |
+| Z6 Inwentaryzacja tłumaczeń | ZROBIONE I PRZETESTOWANE | [Inwentaryzacja](I18N_INVENTORY.md) | Uruchomiono skan z paczki i zweryfikowano 166 pozycji w pięciu plikach. |
 | Z7 Plan wdrożenia | POMINIĘTE | — | W kolejce po Z6. |
 
 ## 3. Błędy i odstępstwa
@@ -87,6 +87,10 @@ Na sprawdzonych zrzutach tekst mieści się w elementach i elementy się nie nak
 ### Z5. Macierz rynków
 
 Zestawiono 29 krajów dla Fleet, Garage i Booking. Porównanie kodu Flutter, funkcji Checkout i migracji Garage zwróciło te same 23 kraje z mapowaniem GBP/PLN/EUR. CZ, HU, RO i UA nie mają mapowania rozliczeń w Flotaryx, choć Stripe wymienia odpowiednie waluty płatności kartą. LT rozlicza się w EUR w kodzie i nie ma języka `lt`. Nie znaleziono `markets.tsv` ani `DECYZJE.md` w repozytorium i dwóch eksportach z 3 grudnia. Zgody handlowe, dane sprzedawcy i gotowość produkcyjnych katalogów Booking pozostają niezweryfikowane. [Macierz, źródła kodu i dokumentacja Stripe](MARKET_MATRIX_DRAFT.md)
+
+### Z6. Inwentaryzacja tłumaczeń
+
+Skan z paczki wskazał 17 plików. Przegląd pięciu wskazanych ekranów z analizą składni Dart wykazał 166 miejsc i 161 różnych treści EN. Założenie do planowania to 150–160 kluczy × 10 języków, czyli 1500–1600 tłumaczeń. Obliczenie uwzględnia możliwość ponownego wykorzystania wspólnych kluczy. Statusy i błędy zwracane dynamicznie opisano osobno. [Lista treści ze wskazaniem linii](I18N_INVENTORY.md) · [Skan źródłowy](../tools/i18n_inventory.mjs)
 
 ## 5. Do decyzji właściciela
 
