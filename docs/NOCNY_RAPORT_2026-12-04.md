@@ -1,24 +1,22 @@
-# Flotaryx — raport nocny 2026-12-04
+# Flotaryx — raport końcowy 2026-12-04
 
 ## 1. Podsumowanie
 
-Ostatnia aktualizacja **00:28 GMT**. Nocny [draft #300](https://github.com/jdrynko-hue/FleetPilot/pull/300) bazuje na commicie `d387874` z PR #299. Z1 i Z3–Z7 wykonano, artefakt Z4 oczekuje na zakończenie CI. Z2 potwierdziło bezkolizyjne wykonanie trzech migracji w izolacji i działanie workera z atrapą HTTP. Niezaliczone uruchomienie testów SQL na odtworzonym schemacie zostawia wdrożenie w stanie STOP.
+Ostatnia aktualizacja **02:05 GMT**. Nocny [draft #300](https://github.com/jdrynko-hue/FleetPilot/pull/300) bazuje na commicie `d387874` z PR #299. Z1 i Z3–Z7 wykonano, a pełna regresja CI oraz publikacja 42 zrzutów Z4 są potwierdzone. W Z2 trzy migracje przeszły w izolacji, a worker obsłużył 70 syntetycznych wysyłek. Dwa skrypty SQL przeszły na natywnym PostgreSQL po uzupełnieniu syntetycznych rekordów Auth. Pełna regresja na odtworzonym schemacie produkcji pozostaje bramką wydania. [Pełne CI](https://github.com/jdrynko-hue/FleetPilot/actions/runs/47236544961)
 
 ## 2. Zadania
 
 | Zadanie | Status | Dowód | Uwagi |
 |---|---|---|---|
 | Z1 Ekran zakupu | ZROBIONE I PRZETESTOWANE | [Zielony CI](https://github.com/jdrynko-hue/FleetPilot/actions/runs/47223064208) | Node 150/150, Flutter lokalnie 1136 zaliczonych i 1 pominięty, ekran 27/27. Build z flagami QA wytworzony. Cały CI zaliczony. |
-| Z2 Próba na schemacie produkcji | ZABLOKOWANE | [Wyniki](#z2-próba-migracji-na-schemacie-produkcji) | 3/3 migracje i worker zaliczone. Bramka wszystkich surowych testów SQL otwarta. |
+| Z2 Próba na schemacie produkcji | ZABLOKOWANE | [Wyniki](#z2-próba-migracji-na-schemacie-produkcji) | 3/3 migracje, worker i dwa ukierunkowane skrypty SQL zaliczone. Bramka pełnej regresji na schemacie produkcji pozostaje otwarta. |
 | Z3 Rekordy past_due sprzed migracji | ZROBIONE I PRZETESTOWANE | [Asercje SQL](../tests/garage_billing_grace.sql) | Oba przypadki sprawdzone na syntetycznej bazie PostgreSQL 17.5. |
-| Z4 Zrzuty ekranu | ZROBIONE I PRZETESTOWANE | [Scenariusze Chromium](../tools/garage-billing-visual.mjs) | Lokalnie 42/42. Oczekiwanie na artefakt CI. |
+| Z4 Zrzuty ekranu | ZROBIONE I PRZETESTOWANE | [Artefakt GitHub Actions](https://github.com/jdrynko-hue/FleetPilot/actions/runs/47236544961/artifacts/15789352320) | 42/42 scenariusze. Artefakt wygasa 11 grudnia 2026. |
 | Z5 Macierz rynków | ZROBIONE I PRZETESTOWANE | [Macierz](MARKET_MATRIX_DRAFT.md) | 87 wierszy dla 29 krajów i trzech modułów. 23 mapowania płatności zgodne między UI, funkcją Checkout i SQL Garage. |
 | Z6 Inwentaryzacja tłumaczeń | ZROBIONE I PRZETESTOWANE | [Inwentaryzacja](I18N_INVENTORY.md) | Uruchomiono skan z paczki i zweryfikowano 166 pozycji w pięciu plikach. |
 | Z7 Plan wdrożenia | ZROBIONE I PRZETESTOWANE | [Plan](PLAN_WDROZENIA_PRODUKCJA.md) | Zweryfikowane bloki SQL do odczytu w bazie jednorazowej. |
 
 ## 3. Błędy i odstępstwa
-
-Automatyzacja odrzuciła częstotliwość minutową. Najbliższy wspierany harmonogram, co godzinę z ostatnim przebiegiem o 06:00, został ustawiony jako zabezpieczenie wznowienia.
 
 Pierwszy Flutter CI zgłosił `Found 0 widgets with key [garage_billing_trial]`. Lista była wirtualizowana, a test przy 320 px oczekiwał wyrenderowania stopki bez przewinięcia. Test przewija teraz obszar do końca i wraca do przycisku planu. Lokalnie 27/27 zaliczone. [Pierwszy CI](https://github.com/jdrynko-hue/FleetPilot/actions/runs/47221270313/job/144663915398)
 
@@ -72,7 +70,11 @@ Wykonano 27 plików SQL osobno na jednorazowych klonach po migracjach. **0/27 su
 | `qa_fleet_rls_fixture.sql`, `qa_fleet_storage_local_tables.sql` | `relation "fleet_documents" already exists` |
 | `qa_fleet_rls_isolation.sql` | `Missing company-scoped integrity constraints` |
 
-Wniosek do premiery: wyjaśnić różnice FK i grantów wskazane przez skrypty QA przed decyzją o wdrożeniu. Testy repo uruchomione w ich własnych konfiguracjach mają osobny dowód. [Pełny CI draftu](https://github.com/jdrynko-hue/FleetPilot/actions/runs/47223064208)
+Odczyt `pg_catalog` w QA i prod z 4 grudnia potwierdził osiem odpowiadających sobie złożonych FK z tym samym zachowaniem usuwania, pod różnymi nazwami. `qa_fk_delete_parity.sql` oczekuje dokładnych nazw QA, a `qa_fleet_rls_isolation.sql` liczy prefiks `qa_`. Złożony klucz unikatowy kontroli pojazdu istnieje w obu środowiskach pod różną nazwą. Trzy osobne FK firm mają `ON DELETE CASCADE` na prod i domyślne `NO ACTION` w QA. W obu środowiskach RLS dla `garage_workspaces` jest włączone, `authenticated` ma SELECT i nie ma bezpośredniego INSERT. To wyjaśnia błąd przygotowania danych w skrypcie Booking Recovery. [Test FK](../tests/qa_fk_delete_parity.sql) · [Test RLS Fleet](../tests/qa_fleet_rls_isolation.sql) · [Test Booking](../tests/garage_booking_recovery_rls.sql)
+
+Na jednorazowym natywnym PostgreSQL 17.12 uruchomionym tylko na loopbacku odtworzono minimalny fixture z kluczem `garage_workspaces.owner_user_id` do syntetycznego `auth.users`. Wykonano trzy migracje w kolejności i oba skrypty `garage_billing_reminders_integration.sql` oraz `garage_billing_grace.sql`. Oba przeszły po jednorazowym dodaniu brakujących właścicieli wewnątrz transakcji testowych. Po rollbacku w `auth.users` pozostało 0 wierszy. Skrypty repo i migracje pozostawiono bez dalszych zmian. Ta próba obejmuje docelową zależność właściciela i dostępne `pg_stat_statements`. Pakiet natywny nie zawierał `supabase_vault`, `pg_cron` i `pg_net`. [Skrypt integracyjny](../tests/garage_billing_reminders_integration.sql) · [Asercje łaski](../tests/garage_billing_grace.sql) · [Natywne CI na podstawowym fixture](https://github.com/jdrynko-hue/FleetPilot/actions/runs/47236544961/job/144717277989)
+
+Przed wydaniem potrzebna jest regresja z przygotowaniem danych zgodnym z rzeczywistymi FK i grantami oraz ocena trzech różnic w usuwaniu rekordów firm. Wyniki katalogu wyjaśniają błędy o nazwach FK i liczbie kluczy QA. Sam taki błąd nie uzasadnia migracji produkcyjnej.
 
 ### Z3. Starsze rekordy `past_due`
 
@@ -80,7 +82,7 @@ Dla `past_due_since IS NULL` oraz dokładnie po 72 h kod zwraca `entitled=false`
 
 ### Z4. Zrzuty ekranu zakupu
 
-Dedykowany build Flutter z flagą Garage uruchomił rzeczywisty ekran z syntetyczną odpowiedzią `garage_workspace_entitlement`. Chromium wykonał 42 scenariusze, po jednym odczycie RPC na zrzut. Sprawdzono siedem stanów w PL/PLN, EN/GBP i DE/EUR przy 320 i 1280 px. Stan kraju bez obsługi używa US w każdym języku. Sprawdzono ceny, ukrycie oferty przed osobą bez roli właściciela i dla US oraz brak zgłoszonych błędów przeglądarki i układu. Pozostałe języki obejmują testy widgetów Z1. [Runner Chromium](../tools/garage-billing-visual.mjs) · [Workflow i publikacja artefaktu](../.github/workflows/full-regression.yml)
+Dedykowany build Flutter z flagą Garage uruchomił rzeczywisty ekran z syntetyczną odpowiedzią `garage_workspace_entitlement`. Chromium wykonał 42 scenariusze, po jednym odczycie RPC na zrzut. Sprawdzono siedem stanów w PL/PLN, EN/GBP i DE/EUR przy 320 i 1280 px. Stan kraju bez obsługi używa US w każdym języku. Sprawdzono ceny, ukrycie oferty przed osobą bez roli właściciela i dla US oraz brak zgłoszonych błędów przeglądarki i układu. Pozostałe języki obejmują testy widgetów Z1. Kroki renderowania i publikacji w CI zakończyły się sukcesem dla `9c49046`. Artefakt ma 1 253 876 bajtów, identyfikator `15789352320` i wygaśnie 11 grudnia 2026. [Runner Chromium](../tools/garage-billing-visual.mjs) · [Zielone zadanie Flutter](https://github.com/jdrynko-hue/FleetPilot/actions/runs/47236544961/job/144717451354) · [Artefakt](https://github.com/jdrynko-hue/FleetPilot/actions/runs/47236544961/artifacts/15789352320)
 
 Na sprawdzonych zrzutach tekst mieści się w elementach i elementy się nie nakładają. Przycisk planu rocznego przy 320 px zawija się w dwóch wierszach we wszystkich trzech językach. Na desktopie karty i przełącznik zajmują niemal całą szerokość, przez co przyciski wyboru planu są małe względem kart. Daty końca okresu i próby mają format `YYYY-MM-DD` we wszystkich trzech językach. Stan anulowania pokazuje aktywny abonament i datę końca. [Dane scenariuszy](../tools/garage-billing-visual.mjs) · [Formatowanie widoku](../lib/garage/garage_billing_screen.dart)
 
@@ -104,9 +106,14 @@ Rozpisano kolejność próby, kopii/PITR, migracji, instalacji funkcji z wyłąc
 ## 6. NIEZWERYFIKOWANE
 
 - Regresja Z2 w pełnym Supabase PostgreSQL 17 i uzupełnione asercje na prawdziwym schemacie z danymi syntetycznymi. [Z2](#z2-próba-migracji-na-schemacie-produkcji)
-- Artefakt Z4 w GitHub Actions. [Workflow](../.github/workflows/full-regression.yml)
 - Rzeczywisty powrót Stripe do ekranu Garage, dostarczenie e-maila przez Resend w serii nocnej i gotowość ustawień produkcyjnych. Sandbox E2E i warunki późniejszej weryfikacji są opisane w planie. [Plan wdrożenia](PLAN_WDROZENIA_PRODUKCJA.md)
 
 ## 7. Posprzątane
 
-Bazy Z2, Z3 i Z7 zamknięte. Pliki rozruchowe klastra natywnego usunięte, a przejściowy DDL i klony WASM zwolnione z pamięci. W nocy nie utworzono zegarów ani klientów Stripe Sandbox. Z2 używał zaślepionego transportu wiadomości. [Skrypt zrzutów bez danych użytkowników](../tools/garage-billing-visual.mjs)
+Bazy Z2, Z3 i Z7 zamknięte. Katalogi klastrów natywnych usunięte, przejściowy DDL i klony WASM zwolnione z pamięci. Tymczasowe kopie zrzutów Z4 usunięto po potwierdzeniu artefaktu CI. W nocy nie utworzono zegarów ani klientów Stripe Sandbox. Z2 używało zaślepionego transportu wiadomości. [Artefakt Z4](https://github.com/jdrynko-hue/FleetPilot/actions/runs/47236544961/artifacts/15789352320)
+
+## NASTĘPNE:
+
+1. Przed decyzją o wdrożeniu wykonać pełną regresję Z2 w izolowanym Supabase PostgreSQL 17, z odpowiednim przygotowaniem danych, asercjami po semantyce FK i sprawdzeniem usuwania rekordów firm.
+2. Zweryfikować powrót Stripe Garage w Sandbox i dostarczenie testowej wiadomości przez Resend w zatwierdzonej izolacji. [Plan wdrożenia](PLAN_WDROZENIA_PRODUKCJA.md)
+3. Uzyskać zapisane decyzje właściciela o sprzedawcy, rynkach i kolejnych etapach wdrożenia.
