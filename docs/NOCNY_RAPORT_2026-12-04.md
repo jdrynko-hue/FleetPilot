@@ -2,7 +2,7 @@
 
 ## 1. Podsumowanie
 
-Ostatnia aktualizacja **00:23 GMT**. Zweryfikowano sumy SHA-256 paczki i przygotowano osobny draft na bazie commita `d387874` z PR #299. Lokalny zestaw Node po imporcie ekranu zaliczył 150 testów. Harmonogram obsługuje wznowienia co godzinę od 23:00 do 06:00.
+Ostatnia aktualizacja **00:28 GMT**. Nocny [draft #300](https://github.com/jdrynko-hue/FleetPilot/pull/300) bazuje na commicie `d387874` z PR #299. Z1 i Z3–Z7 wykonano, artefakt Z4 oczekuje na zakończenie CI. Z2 potwierdziło bezkolizyjne wykonanie trzech migracji w izolacji i działanie workera z atrapą HTTP. Niezaliczone uruchomienie testów SQL na odtworzonym schemacie zostawia wdrożenie w stanie STOP.
 
 ## 2. Zadania
 
@@ -14,7 +14,7 @@ Ostatnia aktualizacja **00:23 GMT**. Zweryfikowano sumy SHA-256 paczki i przygot
 | Z4 Zrzuty ekranu | ZROBIONE I PRZETESTOWANE | [Scenariusze Chromium](../tools/garage-billing-visual.mjs) | Lokalnie 42/42. Oczekiwanie na artefakt CI. |
 | Z5 Macierz rynków | ZROBIONE I PRZETESTOWANE | [Macierz](MARKET_MATRIX_DRAFT.md) | 87 wierszy dla 29 krajów i trzech modułów. 23 mapowania płatności zgodne między UI, funkcją Checkout i SQL Garage. |
 | Z6 Inwentaryzacja tłumaczeń | ZROBIONE I PRZETESTOWANE | [Inwentaryzacja](I18N_INVENTORY.md) | Uruchomiono skan z paczki i zweryfikowano 166 pozycji w pięciu plikach. |
-| Z7 Plan wdrożenia | POMINIĘTE | — | W kolejce po Z6. |
+| Z7 Plan wdrożenia | ZROBIONE I PRZETESTOWANE | [Plan](PLAN_WDROZENIA_PRODUKCJA.md) | Zweryfikowane bloki SQL do odczytu w bazie jednorazowej. |
 
 ## 3. Błędy i odstępstwa
 
@@ -92,14 +92,21 @@ Zestawiono 29 krajów dla Fleet, Garage i Booking. Porównanie kodu Flutter, fun
 
 Skan z paczki wskazał 17 plików. Przegląd pięciu wskazanych ekranów z analizą składni Dart wykazał 166 miejsc i 161 różnych treści EN. Założenie do planowania to 150–160 kluczy × 10 języków, czyli 1500–1600 tłumaczeń. Obliczenie uwzględnia możliwość ponownego wykorzystania wspólnych kluczy. Statusy i błędy zwracane dynamicznie opisano osobno. [Lista treści ze wskazaniem linii](I18N_INVENTORY.md) · [Skan źródłowy](../tools/i18n_inventory.mjs)
 
+### Z7. Plan wdrożenia
+
+Rozpisano kolejność próby, kopii/PITR, migracji, instalacji funkcji z wyłączonym Garage, prób przypomnień i oddzielnej zgody na Stripe Live. Każdy etap ma kryterium przejścia, zatrzymania i wycofania. Dwa bloki SQL z planu zaliczyły próbę w transakcjach `READ ONLY` na syntetycznym PostgreSQL 17.5. Status wyjściowy przed migracjami to STOP. [Runbook wdrożenia](PLAN_WDROZENIA_PRODUKCJA.md)
+
 ## 5. Do decyzji właściciela
 
-Do uzupełnienia po przygotowaniu macierzy i planu.
+- Zatwierdzenie sprzedawcy, krajów, języków dokumentów i zakresu katalogu Booking. [Macierz](MARKET_MATRIX_DRAFT.md)
+- Kolejne zgody po zamknięciu bramek obejmują okno DB z kopią/PITR, wersje funkcji, wysyłkę przypomnień do odbiorców oraz osobną decyzję o cenach i Stripe Live. [Plan wdrożenia](PLAN_WDROZENIA_PRODUKCJA.md)
 
 ## 6. NIEZWERYFIKOWANE
 
-Zadania Z2–Z7 w kolejce, status pierwszego zielonego CI podany przy Z1.
+- Regresja Z2 w pełnym Supabase PostgreSQL 17 i uzupełnione asercje na prawdziwym schemacie z danymi syntetycznymi. [Z2](#z2-próba-migracji-na-schemacie-produkcji)
+- Artefakt Z4 w GitHub Actions. [Workflow](../.github/workflows/full-regression.yml)
+- Rzeczywisty powrót Stripe do ekranu Garage, dostarczenie e-maila przez Resend w serii nocnej i gotowość ustawień produkcyjnych. Sandbox E2E i warunki późniejszej weryfikacji są opisane w planie. [Plan wdrożenia](PLAN_WDROZENIA_PRODUKCJA.md)
 
 ## 7. Posprzątane
 
-Bazy Z2 zamknięte, pliki rozruchowe klastra natywnego usunięte. DDL i klony WASM przetwarzano wyłącznie w pamięci. Z2 używał zaślepionego transportu wiadomości.
+Bazy Z2, Z3 i Z7 zamknięte. Pliki rozruchowe klastra natywnego usunięte, a przejściowy DDL i klony WASM zwolnione z pamięci. W nocy nie utworzono zegarów ani klientów Stripe Sandbox. Z2 używał zaślepionego transportu wiadomości. [Skrypt zrzutów bez danych użytkowników](../tools/garage-billing-visual.mjs)
