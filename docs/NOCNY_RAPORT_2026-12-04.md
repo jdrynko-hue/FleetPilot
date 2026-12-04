@@ -2,7 +2,7 @@
 
 ## 1. Podsumowanie
 
-Ostatnia aktualizacja **00:17 GMT**. Zweryfikowano sumy SHA-256 paczki i przygotowano osobny draft na bazie commita `d387874` z PR #299. Lokalny zestaw Node po imporcie ekranu zaliczył 150 testów. Harmonogram obsługuje wznowienia co godzinę od 23:00 do 06:00.
+Ostatnia aktualizacja **00:20 GMT**. Zweryfikowano sumy SHA-256 paczki i przygotowano osobny draft na bazie commita `d387874` z PR #299. Lokalny zestaw Node po imporcie ekranu zaliczył 150 testów. Harmonogram obsługuje wznowienia co godzinę od 23:00 do 06:00.
 
 ## 2. Zadania
 
@@ -12,7 +12,7 @@ Ostatnia aktualizacja **00:17 GMT**. Zweryfikowano sumy SHA-256 paczki i przygot
 | Z2 Próba na schemacie produkcji | ZABLOKOWANE | [Wyniki](#z2-próba-migracji-na-schemacie-produkcji) | 3/3 migracje i worker zaliczone. Bramka wszystkich surowych testów SQL otwarta. |
 | Z3 Rekordy past_due sprzed migracji | ZROBIONE I PRZETESTOWANE | [Asercje SQL](../tests/garage_billing_grace.sql) | Oba przypadki sprawdzone na syntetycznej bazie PostgreSQL 17.5. |
 | Z4 Zrzuty ekranu | ZROBIONE I PRZETESTOWANE | [Scenariusze Chromium](../tools/garage-billing-visual.mjs) | Lokalnie 42/42. Oczekiwanie na artefakt CI. |
-| Z5 Macierz rynków | POMINIĘTE | — | W kolejce po Z4. |
+| Z5 Macierz rynków | ZROBIONE I PRZETESTOWANE | [Macierz](MARKET_MATRIX_DRAFT.md) | 87 wierszy dla 29 krajów i trzech modułów. 23 mapowania płatności zgodne między UI, funkcją Checkout i SQL Garage. |
 | Z6 Inwentaryzacja tłumaczeń | POMINIĘTE | — | W kolejce po Z5. |
 | Z7 Plan wdrożenia | POMINIĘTE | — | W kolejce po Z6. |
 
@@ -83,6 +83,10 @@ Dla `past_due_since IS NULL` oraz dokładnie po 72 h kod zwraca `entitled=false`
 Dedykowany build Flutter z flagą Garage uruchomił rzeczywisty ekran z syntetyczną odpowiedzią `garage_workspace_entitlement`. Chromium wykonał 42 scenariusze, po jednym odczycie RPC na zrzut. Sprawdzono siedem stanów w PL/PLN, EN/GBP i DE/EUR przy 320 i 1280 px. Stan kraju bez obsługi używa US w każdym języku. Sprawdzono ceny, ukrycie oferty przed osobą bez roli właściciela i dla US oraz brak zgłoszonych błędów przeglądarki i układu. Pozostałe języki obejmują testy widgetów Z1. [Runner Chromium](../tools/garage-billing-visual.mjs) · [Workflow i publikacja artefaktu](../.github/workflows/full-regression.yml)
 
 Na sprawdzonych zrzutach tekst mieści się w elementach i elementy się nie nakładają. Przycisk planu rocznego przy 320 px zawija się w dwóch wierszach we wszystkich trzech językach. Na desktopie karty i przełącznik zajmują niemal całą szerokość, przez co przyciski wyboru planu są małe względem kart. Daty końca okresu i próby mają format `YYYY-MM-DD` we wszystkich trzech językach. Stan anulowania pokazuje aktywny abonament i datę końca. [Dane scenariuszy](../tools/garage-billing-visual.mjs) · [Formatowanie widoku](../lib/garage/garage_billing_screen.dart)
+
+### Z5. Macierz rynków
+
+Zestawiono 29 krajów dla Fleet, Garage i Booking. Porównanie kodu Flutter, funkcji Checkout i migracji Garage zwróciło te same 23 kraje z mapowaniem GBP/PLN/EUR. CZ, HU, RO i UA nie mają mapowania rozliczeń w Flotaryx, choć Stripe wymienia odpowiednie waluty płatności kartą. LT rozlicza się w EUR w kodzie i nie ma języka `lt`. Nie znaleziono `markets.tsv` ani `DECYZJE.md` w repozytorium i dwóch eksportach z 3 grudnia. Zgody handlowe, dane sprzedawcy i gotowość produkcyjnych katalogów Booking pozostają niezweryfikowane. [Macierz, źródła kodu i dokumentacja Stripe](MARKET_MATRIX_DRAFT.md)
 
 ## 5. Do decyzji właściciela
 
