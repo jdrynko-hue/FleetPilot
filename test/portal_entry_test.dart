@@ -14,6 +14,17 @@ void main() {
     expect(portalEntryFromUri(Uri.parse('https://example.test/?portal=customer')), PortalEntry.customer);
     expect(portalEntryFromUri(Uri.parse('https://example.test/?portal=admin')), isNull);
   });
+  test('only a successful Garage return opens the subscription', () {
+    expect(isGarageCheckoutReturn(Uri.parse('/app/?portal=garage&garage_billing=success')), isTrue);
+    for (final query in [
+      'portal=garage',
+      'portal=garage&garage_billing=cancel',
+      'portal=fleet&garage_billing=success',
+      'garage_billing=success',
+    ]) {
+      expect(isGarageCheckoutReturn(Uri.parse('/app/?$query')), isFalse);
+    }
+  });
   testWidgets('320px chooser exposes three entries and guest workshop search', (tester) async {
     AppLocale.language.value = 'pl';
     addTearDown(() => AppLocale.language.value = 'en');

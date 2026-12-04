@@ -51,7 +51,9 @@ begin
   update garage_private.billing_subscriptions set past_due_since = now() - interval '71 hours 59 minutes' where workspace_id = ws;
   assert (public.garage_workspace_entitlement(ws)->>'entitled')::boolean, 'still in grace at 71h59m';
   update garage_private.billing_subscriptions set past_due_since = now() - interval '72 hours' where workspace_id = ws;
-  assert not (public.garage_workspace_entitlement(ws)->>'entitled')::boolean, 'no grace at exactly 72h';
+  r := public.garage_workspace_entitlement(ws);
+  assert r @> '{"entitled": false, "in_grace": false, "payment_issue": true}'::jsonb,
+    'no grace at exactly 72h: ' || r;
   update garage_private.billing_subscriptions set past_due_since = now() - interval '72 hours 1 minute' where workspace_id = ws;
   r := public.garage_workspace_entitlement(ws);
   assert not (r->>'entitled')::boolean and not (r->>'in_grace')::boolean and (r->>'payment_issue')::boolean,
@@ -98,7 +100,8 @@ begin
   assert res = 'applied', res;
   assert (select past_due_since from garage_private.billing_subscriptions where workspace_id = ws) is null, 'legacy past_due retry does not grant new grace';
   r := public.garage_workspace_entitlement(ws);
-  assert r->>'entitled' = 'false' and r->>'payment_issue' = 'true', 'legacy past_due stays restricted: ' || r;
+  assert r @> '{"entitled": false, "in_grace": false, "payment_issue": true}'::jsonb,
+    'legacy past_due stays restricted: ' || r;
 
   -- 7. unpaid, paused and canceled never get grace, even right after past_due.
   foreach res in array array['unpaid', 'paused', 'canceled'] loop

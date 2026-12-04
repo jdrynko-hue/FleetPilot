@@ -21,10 +21,12 @@ class AuthGate extends StatefulWidget {
     super.key,
     this.recoveryLinkOnLaunch = false,
     this.authLinkErrorOnLaunch = false,
+    this.launchUri,
   });
 
   final bool recoveryLinkOnLaunch;
   final bool authLinkErrorOnLaunch;
+  final Uri? launchUri;
 
   @override
   State<AuthGate> createState() => _AuthGateState();
@@ -37,6 +39,7 @@ class _AuthGateState extends State<AuthGate> {
   bool _passwordRecovery = false;
   bool _authLinkError = false;
   PortalEntry? _portal;
+  bool _garageCheckoutReturn = false;
   String? _bookingCity;
   String? _bookingWorkshopId;
   bool _findingWorkshop = false;
@@ -45,7 +48,9 @@ class _AuthGateState extends State<AuthGate> {
   void initState() {
     super.initState();
     _user = _repository.currentUser;
-    _portal = portalEntryFromUri(Uri.base);
+    final launchUri = widget.launchUri ?? Uri.base;
+    _portal = portalEntryFromUri(launchUri);
+    _garageCheckoutReturn = isGarageCheckoutReturn(launchUri);
     if (AppConfig.bookingDirectoryEnabled) {
       _bookingWorkshopId = bookingWorkshopFromUri(Uri.base);
     }
@@ -68,6 +73,7 @@ class _AuthGateState extends State<AuthGate> {
         if (_user != null) {
           _bookingCity = null;
           _bookingWorkshopId = null;
+          _garageCheckoutReturn = false;
         }
       }
       setState(() {
@@ -137,6 +143,7 @@ class _AuthGateState extends State<AuthGate> {
     if (AppConfig.ecosystemEnabled && (invite == null || invite.isEmpty)) {
       return EcosystemGate.forClient(
         Supabase.instance.client, preferredPortal: _portal,
+        garageCheckoutReturn: _garageCheckoutReturn,
         customerSearchFirst: _bookingWorkshopId != null || Uri.base.queryParameters['portal'] == 'search',
         customerCity: _bookingCity, customerWorkshopId: _bookingWorkshopId, key: ValueKey(_user!.id));
     }

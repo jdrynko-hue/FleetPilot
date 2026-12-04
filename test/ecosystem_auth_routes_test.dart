@@ -10,11 +10,27 @@ import 'package:fleetpilot/auth/login_screen.dart';
 import 'package:fleetpilot/core/app_config.dart';
 import 'package:fleetpilot/ecosystem/ecosystem_gate.dart';
 import 'package:fleetpilot/ecosystem/ecosystem_access.dart';
+import 'package:fleetpilot/garage/garage_billing_screen.dart';
+import 'package:fleetpilot/garage/garage_shell.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   var account=1;
   String userId() => '00000000-0000-4000-8000-00000000000$account';
+  const workshop = '00000000-0000-4000-8000-000000000101';
+  const secondWorkshop = '00000000-0000-4000-8000-000000000102';
+  var memberships = <Map<String, Object>>[];
+  final entitlementReads = <String>[];
+  Map<String, Object> garage(String id, String role) => {
+    'user_id': userId(),
+    'workspace_id': id,
+    'role': role,
+    'garage_workspaces': {'name': 'Workshop $id', 'country': 'GB'},
+  };
+  setUp(() {
+    memberships = [];
+    entitlementReads.clear();
+  });
   setUpAll(() async {
     for(final channel in ['plugins.flutter.io/shared_preferences','com.llfbandit.app_links/events']) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -39,8 +55,18 @@ void main() {
         }
         if(request.url.path=='/auth/v1/logout')return http.Response('{}',200);
         if(request.url.path=='/rest/v1/user_profiles')return http.Response('null',200,request:request,headers:{'content-type':'application/json'});
-        if(['/rest/v1/company_members','/rest/v1/garage_members'].contains(request.url.path)) {
-          return http.Response('[]',200,request:request,headers:{'content-type':'application/json'});
+        if (request.url.path == '/rest/v1/company_members') {
+          return http.Response('[]', 200, request: request, headers: {'content-type': 'application/json'});
+        }
+        if (request.url.path == '/rest/v1/garage_members') {
+          return http.Response(jsonEncode(memberships), 200, request: request,
+            headers: {'content-type': 'application/json'});
+        }
+        if (request.url.path == '/rest/v1/rpc/garage_workspace_entitlement') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          entitlementReads.add(body['p_workspace'] as String);
+          return http.Response('{"entitled":true,"status":"trialing","currency":"gbp"}',
+            200, request: request, headers: {'content-type': 'application/json'});
         }
         throw StateError('Unexpected mocked request');
       }));
@@ -86,4 +112,63 @@ void main() {
     expect(find.byType(AuthGate),findsOneWidget);
     if(AppConfig.ecosystemEnabled)expect(find.byType(EcosystemGate),findsOneWidget);
   }, timeout: const Timeout(Duration(seconds:45)));
+
+  Future<void> showCheckoutReturn(WidgetTester tester, String outcome) async {
+    await tester.runAsync(login);
+    final launch = Uri.parse(
+      'https://flotaryx.com/app/?portal=garage&garage_billing=$outcome&session_id=fixture',
+    );
+    await tester.pumpWidget(MaterialApp(home: AuthGate(launchUri: launch)));
+  }
+
+  Future<void> waitForPage(WidgetTester tester, Finder page) async {
+    for (var i = 0; i < 10 && page.evaluate().isEmpty; i++) {
+      // The Supabase JSON worker needs a real async turn between frames.
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump(const Duration(milliseconds: 350));
+    }
+    expect(page, findsOneWidget);
+    await tester.pumpAndSettle();
+  }
+
+  final returned = find.byKey(const Key('garage_billing_returned'));
+
+  testWidgets('successful Garage Checkout opens the owner subscription once', (tester) async {
+    memberships = [garage(workshop, 'owner')];
+    await showCheckoutReturn(tester, 'success');
+    await waitForPage(tester, returned);
+    expect(find.byType(GarageBillingScreen), findsOneWidget);
+    expect(entitlementReads, [workshop]);
+
+    await tester.pageBack();
+    await waitForPage(tester, find.byType(GarageShell));
+    await tester.pageBack();
+    final garageTile = find.byKey(const Key('ecosystem_$workshop'));
+    await waitForPage(tester, garageTile);
+    await tester.tap(garageTile);
+    await waitForPage(tester, find.byType(GarageShell));
+    expect(find.byType(GarageBillingScreen), findsNothing);
+    expect(entitlementReads, [workshop]);
+  }, skip: !AppConfig.garageBillingEnabled);
+
+  testWidgets('Checkout return waits for a workshop choice when the owner has two', (tester) async {
+    memberships = [garage(workshop, 'owner'), garage(secondWorkshop, 'owner')];
+    await showCheckoutReturn(tester, 'success');
+    final selected = find.byKey(const Key('ecosystem_$secondWorkshop'));
+    await waitForPage(tester, selected);
+    expect(entitlementReads, isEmpty);
+    await tester.tap(selected);
+    await waitForPage(tester, returned);
+    expect(entitlementReads, [secondWorkshop]);
+  }, skip: !AppConfig.garageBillingEnabled);
+
+  for (final (role, outcome) in [('owner', 'cancel'), ('service_adviser', 'success')]) {
+    testWidgets('Garage Checkout return $role/$outcome leaves the workshop open', (tester) async {
+      memberships = [garage(workshop, role)];
+      await showCheckoutReturn(tester, outcome);
+      await waitForPage(tester, find.byType(GarageShell));
+      expect(find.byType(GarageBillingScreen), findsNothing);
+      expect(entitlementReads, isEmpty);
+    }, skip: !AppConfig.garageBillingEnabled);
+  }
 }

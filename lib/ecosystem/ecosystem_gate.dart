@@ -4,6 +4,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../auth/company_gate.dart';
 import '../auth/portal_entry.dart';
 import '../garage/garage_ui_text.dart';
+import '../garage/garage_billing_repository.dart';
+import '../garage/garage_billing_screen.dart';
 import '../garage/create_workspace_screen.dart';
 import '../core/app_config.dart';
 import '../garage/staff_invitation_screen.dart';
@@ -14,9 +16,9 @@ import 'ecosystem_module_hub.dart';
 /// QA-only entry point. A private customer is never forced to create a fleet.
 class EcosystemGate extends StatefulWidget {
   const EcosystemGate({required this.loadAccess,
-    required this.destinationBuilder, required this.signOut, this.isCurrentAccount, this.createWorkshopBuilder, this.acceptInvitationBuilder, this.preferredPortal, super.key});
+    required this.destinationBuilder, required this.signOut, this.isCurrentAccount, this.createWorkshopBuilder, this.acceptInvitationBuilder, this.preferredPortal, this.garageCheckoutReturnBuilder, super.key});
 
-  factory EcosystemGate.forClient(SupabaseClient client, {Key? key, PortalEntry? preferredPortal, bool customerSearchFirst = false, String? customerCity, String? customerWorkshopId}) {
+  factory EcosystemGate.forClient(SupabaseClient client, {Key? key, PortalEntry? preferredPortal, bool customerSearchFirst = false, String? customerCity, String? customerWorkshopId, bool garageCheckoutReturn = false}) {
     final userId = client.auth.currentUser?.id;
     return EcosystemGate(key: key, preferredPortal: preferredPortal,
         createWorkshopBuilder: (routeContext) => GarageCreateWorkspaceScreen.forClient(
@@ -33,6 +35,16 @@ class EcosystemGate extends StatefulWidget {
         isCurrentAccount: () => userId != null && client.auth.currentUser?.id == userId,
         loadAccess: EcosystemAccessRepository.forClient(client).load,
         signOut: () => client.auth.signOut(),
+        garageCheckoutReturnBuilder:
+            garageCheckoutReturn && AppConfig.garageBillingEnabled
+                ? (destination) => GarageBillingScreen.forRepository(
+                    repository: GarageBillingRepository(client),
+                    workspaceId: destination.workspaceId!,
+                    country: destination.country,
+                    canManage: destination.canConfigure,
+                    returnedFromCheckout: true,
+                  )
+                : null,
         destinationBuilder: (destination) =>
           destination.module == EcosystemModule.fleet
             ? const CompanyGate()
@@ -43,6 +55,7 @@ class EcosystemGate extends StatefulWidget {
   final PortalEntry? preferredPortal;
   final Future<EcosystemAccess> Function() loadAccess;
   final Widget Function(EcosystemDestination) destinationBuilder;
+  final Widget Function(EcosystemDestination)? garageCheckoutReturnBuilder;
   final Future<void> Function() signOut;
   final bool Function()? isCurrentAccount;
   final WidgetBuilder? createWorkshopBuilder;
@@ -55,6 +68,7 @@ class _EcosystemGateState extends State<EcosystemGate> {
   late Future<EcosystemAccess?> _access;
   bool _signingOut = false;
   bool _handledEntry = false;
+  bool _handledGarageCheckoutReturn = false;
   bool _opening = false;
   String? _error;
   @override
@@ -72,9 +86,21 @@ class _EcosystemGateState extends State<EcosystemGate> {
   void _open(EcosystemDestination destination) {
     if (_opening || _signingOut || !_current) return;
     _opening = true;
-    Navigator.of(context).push<void>(MaterialPageRoute<void>(
+    final navigator = Navigator.of(context);
+    final module = navigator.push<void>(MaterialPageRoute<void>(
       builder: (_) => widget.destinationBuilder(destination),
-    )).then((_) {
+    ));
+    final subscription = widget.garageCheckoutReturnBuilder;
+    if (subscription != null && !_handledGarageCheckoutReturn &&
+        widget.preferredPortal == PortalEntry.garage &&
+        destination.module == EcosystemModule.workshop && destination.canConfigure) {
+      _handledGarageCheckoutReturn = true;
+      // Keep the selected workshop under the subscription screen for Back.
+      navigator.push<void>(MaterialPageRoute<void>(
+        builder: (_) => subscription(destination),
+      ));
+    }
+    module.then((_) {
       _opening = false;
       if (mounted && !_signingOut && _current) _reload();
     });
