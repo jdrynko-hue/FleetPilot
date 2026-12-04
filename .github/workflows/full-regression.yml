@@ -209,3 +209,20 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 3
+      - name: Render Garage billing states in headless Chromium with mocked HTTP
+        run: |
+          flutter build web --no-pub --release --no-web-resources-cdn --base-href / \
+            --target tool/garage_billing_visual_preview.dart --output build/garage-visual-app \
+            --dart-define=FLOTARYX_ECOSYSTEM_QA=true --dart-define=FLOTARYX_GARAGE_BILLING=true \
+            --dart-define=SUPABASE_URL=https://fyestmquqvkdebxxbcky.supabase.co
+          npm install --prefix "$RUNNER_TEMP/garage-visual" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          export GARAGE_VISUAL_PLAYWRIGHT_DIR="$RUNNER_TEMP/garage-visual"
+          export GARAGE_VISUAL_CHROMIUM="$(command -v google-chrome)"
+          node tools/garage-billing-visual.mjs
+      - name: Preserve Garage billing screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: garage-billing-visual
+          path: build/garage-billing-visual
+          if-no-files-found: error
+          retention-days: 7
