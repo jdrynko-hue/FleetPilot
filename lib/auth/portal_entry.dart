@@ -24,6 +24,10 @@ PortalEntry? portalEntryFromUri(Uri uri) => switch (uri.queryParameters['portal'
   _ => null,
 };
 
+bool isGarageCheckoutReturn(Uri uri) =>
+    portalEntryFromUri(uri) == PortalEntry.garage &&
+    uri.queryParameters['garage_billing'] == 'success';
+
 /// Navigation intent only. Memberships and server permissions grant access.
 class PortalEntryPicker extends StatelessWidget {
   const PortalEntryPicker({required this.selected, required this.onSelected,

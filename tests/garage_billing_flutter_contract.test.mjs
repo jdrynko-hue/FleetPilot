@@ -67,7 +67,12 @@ test('request body matches what the Edge function reads', () => {
 
 test('Stripe return URLs and error texts the screen relies on exist in the function', () => {
   assert.match(edge, /garage_billing=success/);
-  assert.match(hub, /garage_billing'\] == 'success'/);
+  const entry = read('lib/auth/portal_entry.dart');
+  const authGate = read('lib/auth/auth_gate.dart');
+  const gate = read('lib/ecosystem/ecosystem_gate.dart');
+  assert.match(entry, /garage_billing'\] == 'success'/);
+  assert.match(authGate, /isGarageCheckoutReturn\(launchUri\)/);
+  assert.match(gate, /returnedFromCheckout: true/);
   for (const phrase of ['already has a subscription', 'still open', 'currency', 'not available']) {
     assert.ok(edge.includes(phrase), phrase);
   }

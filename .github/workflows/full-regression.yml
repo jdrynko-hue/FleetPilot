@@ -137,6 +137,7 @@ jobs:
         run: >-
           flutter test test/ecosystem_auth_routes_test.dart test/ecosystem_access_test.dart test/email_callback_test.dart
           --dart-define=FLOTARYX_ECOSYSTEM_QA=true
+          --dart-define=FLOTARYX_GARAGE_BILLING=true
           --dart-define=SUPABASE_URL=https://fyestmquqvkdebxxbcky.supabase.co
           --dart-define=QA_AUTH_CALLBACK_URL=https://flotaryx-qa-preview.fairdrake9.chatgpt.site/app/
       - name: Verify explicit production navigation with mocked Auth

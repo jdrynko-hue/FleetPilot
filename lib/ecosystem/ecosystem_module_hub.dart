@@ -81,8 +81,7 @@ class EcosystemModuleHub extends StatelessWidget {
               workspaceId: destination.workspaceId!,
               country: destination.country,
               canManage: destination.canConfigure,
-              returnedFromCheckout:
-                  Uri.base.queryParameters['garage_billing'] == 'success'),
+            ),
         if (destination.canConfigure)
           GarageUiText.get('fleetConnections'): () =>
             GarageBridgeConnectionsScreen.forClient(client: client,
