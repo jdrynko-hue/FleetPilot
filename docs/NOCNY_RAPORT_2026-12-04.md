@@ -2,14 +2,14 @@
 
 ## 1. Podsumowanie
 
-Ostatnia aktualizacja **22:59 GMT**. Zweryfikowano sumy SHA-256 paczki i przygotowano osobny draft na bazie commita `d387874` z PR #299. Lokalny zestaw Node po imporcie ekranu zaliczył 150 testów. Harmonogram obsługuje wznowienia co godzinę od 23:00 do 06:00.
+Ostatnia aktualizacja **00:08 GMT**. Zweryfikowano sumy SHA-256 paczki i przygotowano osobny draft na bazie commita `d387874` z PR #299. Lokalny zestaw Node po imporcie ekranu zaliczył 150 testów. Harmonogram obsługuje wznowienia co godzinę od 23:00 do 06:00.
 
 ## 2. Zadania
 
 | Zadanie | Status | Dowód | Uwagi |
 |---|---|---|---|
-| Z1 Ekran zakupu | ZROBIONE, NIETESTOWANE | [Draft #300](https://github.com/jdrynko-hue/FleetPilot/pull/300) | Node 150/150, Flutter lokalnie 1136 zaliczonych i 1 pominięty, ekran 27/27. Build z flagami QA wytworzony. Ponowne CI w toku. |
-| Z2 Próba na schemacie produkcji | POMINIĘTE | — | Rozpoczęty po lokalnej weryfikacji Z1. Produkcja tylko do odczytu. |
+| Z1 Ekran zakupu | ZROBIONE I PRZETESTOWANE | [Zielony CI](https://github.com/jdrynko-hue/FleetPilot/actions/runs/47223064208) | Node 150/150, Flutter lokalnie 1136 zaliczonych i 1 pominięty, ekran 27/27. Build z flagami QA wytworzony. Cały CI zaliczony. |
+| Z2 Próba na schemacie produkcji | POMINIĘTE | — | Odczyt katalogu zakończony w transakcjach READ ONLY. Trwa odtworzenie na PostgreSQL 17. |
 | Z3 Rekordy past_due sprzed migracji | POMINIĘTE | — | W kolejce po Z2. |
 | Z4 Zrzuty ekranu | POMINIĘTE | — | W kolejce po Z3. |
 | Z5 Macierz rynków | POMINIĘTE | — | W kolejce po Z4. |
@@ -38,7 +38,7 @@ Do uzupełnienia po przygotowaniu macierzy i planu.
 
 ## 6. NIEZWERYFIKOWANE
 
-Zadania w kolejce i dowody z pełnego CI.
+Zadania Z2–Z7 w kolejce, status pierwszego zielonego CI podany przy Z1.
 
 ## 7. Posprzątane
 
