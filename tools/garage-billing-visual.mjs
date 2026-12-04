@@ -12,9 +12,15 @@ const types = { '.html':'text/html', '.js':'text/javascript', '.wasm':'applicati
   '.json':'application/json', '.ttf':'font/ttf', '.otf':'font/otf', '.png':'image/png' };
 const scenarios = ['none', 'trialing', 'active-cancel', 'past-due', 'canceled', 'non-owner', 'unsupported'];
 const markets = [
-  { language: 'en', country: 'GB', currency: 'gbp', price: '£39' },
-  { language: 'pl', country: 'PL', currency: 'pln', price: '99 zł' },
-  { language: 'de', country: 'DE', currency: 'eur', price: '€45' },
+  { language: 'en', country: 'GB', currency: 'gbp', price: '£39',
+    ownerOnly: 'Only the workshop owner can manage the subscription.',
+    unavailable: 'Subscriptions are not available for this country yet.' },
+  { language: 'pl', country: 'PL', currency: 'pln', price: '99 zł',
+    ownerOnly: 'Subskrypcją może zarządzać tylko właściciel warsztatu.',
+    unavailable: 'Subskrypcje nie są jeszcze dostępne dla tego kraju.' },
+  { language: 'de', country: 'DE', currency: 'eur', price: '€45',
+    ownerOnly: 'Nur der Werkstattinhaber kann das Abo verwalten.',
+    unavailable: 'Abos sind für dieses Land noch nicht verfügbar.' },
 ];
 
 function fixture(scenario, currency) {
@@ -72,7 +78,15 @@ try {
             const read = page.waitForResponse(res => res.url().endsWith('/rest/v1/rpc/garage_workspace_entitlement') && res.ok());
             await page.goto(url.href);
             await read;
-            await page.waitForFunction(() => document.querySelectorAll('flt-semantics').length > 4);
+            // The mocked response can arrive before Flutter publishes the loaded semantics.
+            const readyText = {
+              'non-owner': market.ownerOnly,
+              unsupported: market.unavailable,
+            }[scenario] ?? market.price;
+            await page.waitForFunction(expected =>
+              Array.from(document.querySelectorAll('flt-semantics')).some(el =>
+                `${el.textContent ?? ''} ${el.getAttribute('aria-label') ?? ''}`.includes(expected)),
+              readyText, { timeout: 15_000 });
             const semantics = await page.locator('flt-semantics').evaluateAll(els => els.map(el => `${el.textContent ?? ''} ${el.getAttribute('aria-label') ?? ''}`).join(' '));
             const country = url.searchParams.get('country');
             if (['none','trialing','active-cancel','past-due','canceled'].includes(scenario)) assert.ok(semantics.includes(market.price), `${scenario}: missing price ${market.price}`);

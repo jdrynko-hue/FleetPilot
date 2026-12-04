@@ -1,8 +1,6 @@
 # Inwentaryzacja tekstów spoza tabel 12 języków
 
-Pliki z tekstami poza wspólnymi tabelami: **17**. Wywołania dwujęzyczne (pl/en): **166**. Literały w `Text(...)`: **11**.
-
-Heurystyka, nie dowód. Każdy wiersz do ręcznego przeglądu.
+Skan `node tools/i18n_inventory.mjs .` wskazał **17 plików**. Wykrył **166 dopasowań pl/en w całym skanie**, w tym **156 w pięciu ekranach** poniżej. Osobno wykrył **11 literałów** w `Text(...)`. Dopasowania skanu wymagają ręcznej weryfikacji.
 
 | Plik | pl/en helper | literały Text() | używa tabel tr/GarageUiText |
 |---|---:|---:|:--:|
@@ -28,15 +26,16 @@ Heurystyka, nie dowód. Każdy wiersz do ręcznego przeglądu.
 
 Warunki językowe i wywołania helperów sprawdzono na drzewie składni Dart, z ręcznym przeglądem statusów i błędów. Przy innym ustawieniu niż pl/en teksty poniżej są wyświetlane po angielsku, jeśli użytkownik wejdzie w dany stan lub widok. Nawiasy klamrowe wskazują zmienną w komunikacie. Lista obejmuje stałe komunikaty, etykiety, podpowiedzi i tytuły. Szczegóły zwracane przez usługi zewnętrzne są poza oszacowaniem.
 
-| Plik | Pozycje ze zidentyfikowaną treścią EN |
-|---|---:|
-| [`billing_screen.dart`](../lib/company/billing_screen.dart) | 62 |
-| [`business_review_console_screen.dart`](../lib/company/business_review_console_screen.dart) | 45 |
-| [`manager_control_panel.dart`](../lib/company/manager_control_panel.dart) | 32 |
-| [`company_screen.dart`](../lib/company/company_screen.dart) | 13 |
-| [`staff_invitation_screen.dart`](../lib/garage/staff_invitation_screen.dart) | 14 |
+| Plik | Dopasowania pl/en w skanie | Ręcznie zweryfikowane miejsca z treścią EN |
+|---|---:|---:|
+| [`billing_screen.dart`](../lib/company/billing_screen.dart) | 52 | 62 |
+| [`business_review_console_screen.dart`](../lib/company/business_review_console_screen.dart) | 45 | 45 |
+| [`manager_control_panel.dart`](../lib/company/manager_control_panel.dart) | 33 | 32 |
+| [`company_screen.dart`](../lib/company/company_screen.dart) | 13 | 13 |
+| [`staff_invitation_screen.dart`](../lib/garage/staff_invitation_screen.dart) | 13 | 14 |
+| **Suma pięciu ekranów** | **156** | **166** |
 
-166 miejsc odpowiada 161 różnym tekstom EN, w tym czterem angielskim błędom bez helpera na ekranie subskrypcji. Sześć wspólnych kluczy dostępnych we wszystkich 12 językach to `refresh`, `cancel`, `driver`, `role`, `status` i `country`. Szacunek to **150–160 nowych kluczy × 10 języków = 1500–1600 tłumaczeń**. Wynik zależy od dalszego użycia wspólnych kluczy oraz decyzji o obsłudze statusów i błędów backendu. Dziesięć języków to de, sk, cs, hu, ro, es, fr, it, uk, pt. [Słowniki](../lib/core/localization.dart)
+Ręczny przegląd liczy również osobne teksty w gałęziach warunkowych i komunikaty poza helperami. Odrzuca dopasowania bez osobnej treści widocznej dla użytkownika. Potwierdzone **166 wystąpień** odpowiada **161 różnym tekstom EN**, w tym czterem błędom bez helpera na ekranie subskrypcji. Sześć wspólnych kluczy dostępnych we wszystkich 12 językach to `refresh`, `cancel`, `driver`, `role`, `status` i `country`. Szacunek to **150–160 nowych kluczy × 10 języków = 1500–1600 tłumaczeń**. Wynik zależy od dalszego użycia wspólnych kluczy oraz decyzji o obsłudze statusów i błędów backendu. Dziesięć języków to de, sk, cs, hu, ro, es, fr, it, uk, pt. [Słowniki](../lib/core/localization.dart)
 
 ### billing_screen.dart
 
