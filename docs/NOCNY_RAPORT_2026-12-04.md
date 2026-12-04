@@ -2,7 +2,7 @@
 
 ## 1. Podsumowanie
 
-Ostatnia aktualizacja **00:11 GMT**. Zweryfikowano sumy SHA-256 paczki i przygotowano osobny draft na bazie commita `d387874` z PR #299. Lokalny zestaw Node po imporcie ekranu zaliczył 150 testów. Harmonogram obsługuje wznowienia co godzinę od 23:00 do 06:00.
+Ostatnia aktualizacja **00:12 GMT**. Zweryfikowano sumy SHA-256 paczki i przygotowano osobny draft na bazie commita `d387874` z PR #299. Lokalny zestaw Node po imporcie ekranu zaliczył 150 testów. Harmonogram obsługuje wznowienia co godzinę od 23:00 do 06:00.
 
 ## 2. Zadania
 
@@ -10,7 +10,7 @@ Ostatnia aktualizacja **00:11 GMT**. Zweryfikowano sumy SHA-256 paczki i przygot
 |---|---|---|---|
 | Z1 Ekran zakupu | ZROBIONE I PRZETESTOWANE | [Zielony CI](https://github.com/jdrynko-hue/FleetPilot/actions/runs/47223064208) | Node 150/150, Flutter lokalnie 1136 zaliczonych i 1 pominięty, ekran 27/27. Build z flagami QA wytworzony. Cały CI zaliczony. |
 | Z2 Próba na schemacie produkcji | ZABLOKOWANE | [Wyniki](#z2-próba-migracji-na-schemacie-produkcji) | 3/3 migracje i worker zaliczone. Bramka wszystkich surowych testów SQL otwarta. |
-| Z3 Rekordy past_due sprzed migracji | POMINIĘTE | — | W kolejce po Z2. |
+| Z3 Rekordy past_due sprzed migracji | ZROBIONE I PRZETESTOWANE | [Asercje SQL](../tests/garage_billing_grace.sql) | Oba przypadki sprawdzone na syntetycznej bazie PostgreSQL 17.5. |
 | Z4 Zrzuty ekranu | POMINIĘTE | — | W kolejce po Z3. |
 | Z5 Macierz rynków | POMINIĘTE | — | W kolejce po Z4. |
 | Z6 Inwentaryzacja tłumaczeń | POMINIĘTE | — | W kolejce po Z5. |
@@ -73,6 +73,10 @@ Wykonano 27 plików SQL osobno na jednorazowych klonach po migracjach. **0/27 su
 | `qa_fleet_rls_isolation.sql` | `Missing company-scoped integrity constraints` |
 
 Wniosek do premiery: wyjaśnić różnice FK i grantów wskazane przez skrypty QA przed decyzją o wdrożeniu. Testy repo uruchomione w ich własnych konfiguracjach mają osobny dowód. [Pełny CI draftu](https://github.com/jdrynko-hue/FleetPilot/actions/runs/47223064208)
+
+### Z3. Starsze rekordy `past_due`
+
+Dla `past_due_since IS NULL` oraz dokładnie po 72 h kod zwraca `entitled=false`, `in_grace=false` i `payment_issue=true`, co potwierdzają rozszerzone asercje [testu SQL](../tests/garage_billing_grace.sql).
 
 ## 5. Do decyzji właściciela
 
