@@ -164,6 +164,8 @@ jobs:
           flutter build web --release --no-web-resources-cdn --base-href "/app/"
           --dart-define=FLOTARYX_ECOSYSTEM_QA=true
           --dart-define=FLOTARYX_BOOKING_RECOVERY_QA=true
+          --dart-define=FLOTARYX_FLEET_AUDIT=true
+          --dart-define=FLOTARYX_FLEET_OWNER_MFA=true
           --dart-define=FLOTARYX_GARAGE_BILLING=true
           --dart-define=SUPABASE_URL=https://fyestmquqvkdebxxbcky.supabase.co
           --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_build_check_only

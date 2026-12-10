@@ -3,6 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../auth/create_company_screen.dart';
+import '../auth/fleet_owner_mfa_screen.dart';
+import '../auth/fleet_owner_mfa_text.dart';
+import '../core/app_config.dart';
 import '../core/constants.dart';
 import '../core/formatters.dart';
 import '../core/localization.dart';
@@ -13,6 +16,8 @@ import '../data/models.dart';
 import 'billing_screen.dart';
 import 'business_review_console_screen.dart';
 import 'business_verification_screen.dart';
+import 'fleet_audit_screen.dart';
+import 'fleet_audit_text.dart';
 
 class CompanyScreen extends StatefulWidget {
   const CompanyScreen({
@@ -408,11 +413,50 @@ class _CompanyScreenState extends State<CompanyScreen> {
   @override
   Widget build(BuildContext context) {
     final currentUserId = _repository.currentUser?.id;
+    final company = widget.company;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
       children: [
         Text(tr('company'), style: Theme.of(context).textTheme.headlineMedium),
+
+        if (AppConfig.fleetOwnerMfaEnabled && company.role == 'owner')
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.security),
+              title: Text(fleetMfaText('fleet_mfa_backup')),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (routeContext) => FleetOwnerMfaScreen(
+                    auth: Supabase.instance.client.auth,
+                    enrollBackup: true,
+                    otherFleets: const [],
+                    onFleetSelected: (_) {},
+                    onVerified: () => Navigator.of(routeContext).pop(),
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+        if (AppConfig.fleetAuditEnabled && canManageForRole(company.role))
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.history),
+              title: Text(fleetAuditText().title),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => FleetAuditScreen(
+                    companyName: company.companyName,
+                    loadEvents: (before) =>
+                        _repository.fetchFleetAudit(company.companyId, before),
+                  ),
+                ),
+              ),
+            ),
+          ),
 
         FutureBuilder<bool>(
           future: _operatorAccess,

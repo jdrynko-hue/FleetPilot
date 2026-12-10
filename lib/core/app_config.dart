@@ -1,4 +1,11 @@
 class AppConfig {
+  // Enable with the Fleet owner MFA migration and an exercised recovery path.
+  static const fleetOwnerMfaEnabled =
+      bool.fromEnvironment('FLOTARYX_FLEET_OWNER_MFA');
+
+  // Enable after the audit feed migration is installed on the target backend.
+  static const fleetAuditEnabled = bool.fromEnvironment('FLOTARYX_FLEET_AUDIT');
+
   static const qaAuthCallback = String.fromEnvironment('QA_AUTH_CALLBACK_URL');
   static const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
   static const supabasePublishableKey = String.fromEnvironment(

@@ -6,6 +6,7 @@ INSERT INTO auth.users (id,email,email_confirmed_at,aud,role) VALUES
   ('aae22ee1-00fa-4da8-852d-fdb7b5c48e42','restore-customer@example.invalid',now(),'authenticated','authenticated'),
   ('85e78ab6-d802-409d-ab23-7e9b6e75e543','restore-outsider@example.invalid',now(),'authenticated','authenticated');
 SET LOCAL ROLE authenticated;
+SET LOCAL "request.jwt.claims" = '{"aal":"aal2"}';
 SET LOCAL "request.jwt.claim.sub" = '4f5c23ff-7dc4-4959-a732-2e46d602d70c';
 SELECT public.create_company_for_current_user('Restore rehearsal Fleet','GB','GBP') AS fleet \gset
 INSERT INTO public.vehicles (company_id,registration)

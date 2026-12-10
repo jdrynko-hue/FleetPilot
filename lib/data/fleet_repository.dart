@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'fleet_audit_event.dart';
 import 'models.dart';
 import '../auth/email_callback.dart';
 import '../core/app_config.dart';
@@ -292,6 +293,46 @@ class FleetRepository {
     }
 
     throw StateError('Company subscription was not found');
+  }
+
+  Future<List<FleetAuditEvent>> fetchFleetAudit(
+    String companyId,
+    FleetAuditEvent? before,
+  ) async {
+    final session = _fleetAuditSession();
+    if (session == null) return [];
+    final rows = await _client.rpc(
+      'list_fleet_audit',
+      params: {
+        'p_company_id': companyId,
+        if (before != null) ...{
+          'p_before_at': before.recordedAt,
+          'p_before_id': before.id,
+          'p_before_source': before.source,
+        },
+      },
+    );
+    if (_fleetAuditSession() != session) return [];
+    return (rows as List)
+        .map((row) => FleetAuditEvent.fromJson((row as Map).cast<String, dynamic>()))
+        .toList();
+  }
+
+  (String, String, String?)? _fleetAuditSession() {
+    final session = _client.auth.currentSession;
+    if (session == null) return null;
+    // Compare client session scope only. The server still authorizes the read.
+    try {
+      final claims = decodeJwt(session.accessToken).payload.claims;
+      final sessionId = claims['session_id'];
+      final assurance = claims['aal'];
+      if (sessionId is String && sessionId.isNotEmpty && assurance is String) {
+        return (session.user.id, sessionId, assurance);
+      }
+    } on AuthInvalidJwtException {
+      // Use the exact token when session claims are unavailable.
+    }
+    return (session.user.id, session.accessToken, null);
   }
 
   Future<List<CompanyMember>> fetchCompanyMembers(String companyId) async {
