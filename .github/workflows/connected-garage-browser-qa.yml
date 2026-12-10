@@ -2,6 +2,7 @@ name: Connected Fleet Garage browser QA (disposable only)
 
 on:
   pull_request:
+    branches: [main]
     paths:
       - 'web/demo/connected/**'
       - 'tests/connected_garage_browser_e2e.mjs'
@@ -11,16 +12,13 @@ on:
       - '.github/workflows/connected-garage-browser-qa.yml'
       - 'supabase/garage_staging/**'
       - 'tests/repairbridge_fleet_fixture.sql'
-  push:
-    branches:
-      - feat/garage-connected-browser-qa-20261014
-    paths:
-      - 'web/demo/connected/**'
-      - 'tests/connected_garage_browser_e2e.mjs'
-      - '.github/workflows/connected-garage-browser-qa.yml'
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   local-connected-demo:

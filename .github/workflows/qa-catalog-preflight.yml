@@ -2,6 +2,7 @@ name: Flotaryx QA catalog-only migration release gate
 
 on:
   pull_request:
+    branches: [main]
     paths:
       - '.github/workflows/qa-catalog-preflight.yml'
       - 'supabase/qa_hardening/preflight/**'
@@ -11,6 +12,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   catalog-only:

@@ -2,6 +2,7 @@ name: Flotaryx mobile portal entry regression
 
 on:
   pull_request:
+    branches: [main]
     paths:
       - 'web/index.html'
       - 'web/start/index.html'
@@ -20,6 +21,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   landing-mobile:

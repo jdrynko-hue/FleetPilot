@@ -11,6 +11,7 @@ on:
       - "test/vehicle_insurance_test.dart"
       - ".github/workflows/fleet-reminders.yml"
   pull_request:
+    branches: [main]
     paths:
       - "lib/vehicles/insurance_expiry.dart"
       - "lib/vehicles/vehicle_list_tile.dart"
@@ -20,6 +21,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   insurance-reminders:
