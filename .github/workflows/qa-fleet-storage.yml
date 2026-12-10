@@ -2,6 +2,7 @@ name: QA Fleet private Storage - disposable Supabase E2E
 
 on:
   pull_request:
+    branches: [main]
     paths:
       - '.github/workflows/qa-fleet-storage.yml'
       - 'supabase/qa_hardening/**'
@@ -11,6 +12,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   storage-local-e2e:

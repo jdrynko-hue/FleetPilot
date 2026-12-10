@@ -1,6 +1,7 @@
 name: Fleet issue audit isolation
 on:
   pull_request:
+    branches: [main]
     paths:
       - 'supabase/security_staging/fleet_issue_audit.sql'
       - 'supabase/migrations/001_fleetpilot.sql'
@@ -8,6 +9,10 @@ on:
       - '.github/workflows/fleet-issue-audit.yml'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   audit-boundaries:
     runs-on: ubuntu-latest

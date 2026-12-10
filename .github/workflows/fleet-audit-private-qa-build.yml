@@ -2,12 +2,17 @@ name: Build private Fleet audit QA portal
 
 on:
   pull_request:
+    branches: [main]
     paths:
       - '.github/workflows/fleet-audit-private-qa-build.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:

@@ -2,6 +2,7 @@ name: Flotaryx market foundation
 
 on:
   pull_request:
+    branches: [main]
     paths:
       - 'assets/markets.json'
       - 'lib/core/market_registry.dart'
@@ -32,6 +33,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   local-market-replay:

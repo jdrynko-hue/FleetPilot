@@ -2,6 +2,7 @@ name: QA FK production delete semantics - disposable PostgreSQL
 
 on:
   pull_request:
+    branches: [main]
     paths:
       - '.github/workflows/qa-fk-delete-parity.yml'
       - 'tests/qa_fk_delete_parity.sql'
@@ -12,6 +13,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   qa-fk-delete-semantics:

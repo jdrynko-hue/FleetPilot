@@ -2,6 +2,7 @@ name: Publish install guide language
 
 on:
   pull_request:
+    branches: [main]
     paths:
       - '.github/workflows/publish-install-language.yml'
       - 'tools/publish_install_language.py'

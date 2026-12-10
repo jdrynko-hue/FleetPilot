@@ -9,6 +9,7 @@ on:
       - '.github/workflows/business-review-alert-test.yml'
       - 'pubspec.*'
   pull_request:
+    branches: [main]
     paths:
       - 'lib/company/business_review_alert.dart'
       - 'lib/shell/fleet_shell.dart'
@@ -17,6 +18,10 @@ on:
       - 'pubspec.*'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
     runs-on: ubuntu-latest

@@ -2,6 +2,7 @@ name: Marketing artifact preservation
 
 on:
   pull_request:
+    branches: [main]
     paths:
       - 'tools/prepare_marketing_release.py'
       - 'tests/marketing_release_test.py'
@@ -17,6 +18,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   preserve-compiled-portal:

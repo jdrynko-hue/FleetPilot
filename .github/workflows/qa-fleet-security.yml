@@ -1,16 +1,8 @@
 name: QA Fleet security - disposable PostgreSQL
 
 on:
-  push:
-    branches:
-      - security/qa-fleet-rls-integrity-hardening-20261014
-    paths:
-      - '.github/workflows/qa-fleet-security.yml'
-      - 'tests/qa_fleet_*'
-      - 'supabase/qa_hardening/**'
-      - 'supabase/migrations/001_fleetpilot.sql'
-      - 'supabase/migrations/002_saas_foundation.sql'
   pull_request:
+    branches: [main]
     paths:
       - '.github/workflows/qa-fleet-security.yml'
       - 'tests/qa_fleet_*'
@@ -20,6 +12,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   qa-fleet-isolation:
