@@ -9,6 +9,8 @@ on:
       - 'pubspec.lock'
       - 'web/app/index.html'
       - 'supabase/functions/**'
+      - 'supabase/migrations/**'
+      - 'scripts/garage_stripe_prices.mjs'
       - 'tests/**'
       - 'tools/qa_artifact_integrity.py'
       - 'tools/verify_flutter_toolchain.py'
@@ -24,6 +26,8 @@ on:
       - 'pubspec.lock'
       - 'web/app/index.html'
       - 'supabase/functions/**'
+      - 'supabase/migrations/**'
+      - 'scripts/garage_stripe_prices.mjs'
       - 'tests/**'
       - 'tools/qa_artifact_integrity.py'
       - 'tools/verify_flutter_toolchain.py'
@@ -59,7 +63,41 @@ jobs:
         with:
           node-version: '24'
       - name: Test current Sandbox backend sources without external services
-        run: node --experimental-strip-types --test tests/checkout.test.mjs tests/billing-manage.test.mjs tests/webhook.test.mjs tests/landing_language_handoff.test.mjs
+        run: node --experimental-strip-types --test tests/checkout.test.mjs tests/billing-manage.test.mjs tests/webhook.test.mjs tests/landing_language_handoff.test.mjs tests/garage_billing.test.mjs tests/garage_webhook.test.mjs tests/garage_billing_sql_contract.test.mjs tests/garage_billing_grace_contract.test.mjs tests/garage_billing_flutter_contract.test.mjs tests/garage_stripe_prices.test.mjs tests/reminders.test.mjs
+
+  billing-reminders-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable-billing-ci-only
+          POSTGRES_DB: billing_disposable
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d billing_disposable"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: disposable-billing-ci-only
+      PGDATABASE: billing_disposable
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exercise baseline and grace migrations against disposable PostgreSQL
+        run: |
+          psql -v ON_ERROR_STOP=1 \
+            -f tests/garage_billing_reminders_fixture.sql \
+            -f supabase/migrations/20261203120000_flotaryx_production_email_reminders.sql \
+            -f supabase/migrations/20261203130000_flotaryx_garage_billing_production.sql \
+            -f tests/garage_billing_reminders_integration.sql \
+            -f supabase/migrations/20261203140000_flotaryx_garage_billing_past_due_grace.sql \
+            -f tests/garage_billing_grace.sql
 
   flutter:
     needs: qa-artifact-integrity
@@ -99,6 +137,7 @@ jobs:
         run: >-
           flutter test test/ecosystem_auth_routes_test.dart test/ecosystem_access_test.dart test/email_callback_test.dart
           --dart-define=FLOTARYX_ECOSYSTEM_QA=true
+          --dart-define=FLOTARYX_GARAGE_BILLING=true
           --dart-define=SUPABASE_URL=https://fyestmquqvkdebxxbcky.supabase.co
           --dart-define=QA_AUTH_CALLBACK_URL=https://flotaryx-qa-preview.fairdrake9.chatgpt.site/app/
       - name: Verify explicit production navigation with mocked Auth
@@ -124,6 +163,7 @@ jobs:
           flutter build web --release --no-web-resources-cdn --base-href "/app/"
           --dart-define=FLOTARYX_ECOSYSTEM_QA=true
           --dart-define=FLOTARYX_BOOKING_RECOVERY_QA=true
+          --dart-define=FLOTARYX_GARAGE_BILLING=true
           --dart-define=SUPABASE_URL=https://fyestmquqvkdebxxbcky.supabase.co
           --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_build_check_only
           --dart-define=QA_AUTH_CALLBACK_URL=https://flotaryx-qa-preview.fairdrake9.chatgpt.site/app/
@@ -170,3 +210,20 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 3
+      - name: Render Garage billing states in headless Chromium with mocked HTTP
+        run: |
+          flutter build web --no-pub --release --no-web-resources-cdn --base-href / \
+            --target tool/garage_billing_visual_preview.dart --output build/garage-visual-app \
+            --dart-define=FLOTARYX_ECOSYSTEM_QA=true --dart-define=FLOTARYX_GARAGE_BILLING=true \
+            --dart-define=SUPABASE_URL=https://fyestmquqvkdebxxbcky.supabase.co
+          npm install --prefix "$RUNNER_TEMP/garage-visual" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          export GARAGE_VISUAL_PLAYWRIGHT_DIR="$RUNNER_TEMP/garage-visual"
+          export GARAGE_VISUAL_CHROMIUM="$(command -v google-chrome)"
+          node tools/garage-billing-visual.mjs
+      - name: Preserve Garage billing screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: garage-billing-visual
+          path: build/garage-billing-visual
+          if-no-files-found: error
+          retention-days: 7
