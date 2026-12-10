@@ -2,6 +2,7 @@ name: Flotaryx full regression
 
 on:
   pull_request:
+    branches: [main]
     paths:
       - 'lib/**'
       - 'test/**'

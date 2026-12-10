@@ -2,6 +2,7 @@ name: QA driver membership - disposable tenant RLS
 
 on:
   pull_request:
+    branches: [main]
     paths:
       - '.github/workflows/qa-driver-membership.yml'
       - 'supabase/qa_hardening/**'
@@ -15,6 +16,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   driver-rls-isolation:

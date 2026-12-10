@@ -2,6 +2,7 @@ name: Fleet + Garage private Storage coexistence E2E
 
 on:
   pull_request:
+    branches: [main]
     paths:
       - '.github/workflows/qa-combined-storage.yml'
       - 'tests/qa_combined_storage_e2e.mjs'
@@ -13,6 +14,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   combined-storage:

@@ -1,12 +1,17 @@
 name: Billing renewal regression tests
 on:
   push:
-    branches: [main, fix/billing-renewal-refresh]
+    branches: [main]
     paths: ['lib/company/billing_screen.dart', 'test/billing_renewal_test.dart', 'pubspec.*', '.github/workflows/billing-renewal-test.yml']
   pull_request:
+    branches: [main]
     paths: ['lib/company/billing_screen.dart', 'test/billing_renewal_test.dart', 'pubspec.*', '.github/workflows/billing-renewal-test.yml']
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
     runs-on: ubuntu-latest

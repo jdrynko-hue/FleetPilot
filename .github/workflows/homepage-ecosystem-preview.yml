@@ -2,14 +2,7 @@ name: Flotaryx landing ecosystem preview checks
 
 on:
   pull_request:
-    paths:
-      - 'web/start/index.html'
-      - 'web/index.html'
-      - 'tests/homepage_fleet_garage_preview_test.py'
-      - '.github/workflows/homepage-ecosystem-preview.yml'
-  push:
-    branches:
-      - 'feat/homepage-fleet-garage-ecosystem-preview-20261014'
+    branches: [main]
     paths:
       - 'web/start/index.html'
       - 'web/index.html'
@@ -18,6 +11,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   static-homepage:

@@ -2,6 +2,7 @@ name: Public release driver check compatibility - disposable PostgreSQL
 
 on:
   pull_request:
+    branches: [main]
     paths:
       - 'supabase/garage_release/driver_check_compatibility.sql'
       - '.github/workflows/release-driver-check.yml'
@@ -9,6 +10,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   driver-rpc-isolation:

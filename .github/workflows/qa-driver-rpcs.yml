@@ -2,6 +2,7 @@ name: QA Driver RPC - disposable PostgreSQL isolation
 
 on:
   pull_request:
+    branches: [main]
     paths:
       - '.github/workflows/qa-driver-rpcs.yml'
       - 'supabase/qa_hardening/**'
@@ -13,6 +14,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   driver-rpc-isolation:

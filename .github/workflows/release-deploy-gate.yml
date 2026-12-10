@@ -2,6 +2,7 @@ name: Verify manual production release gate
 
 on:
   pull_request:
+    branches: [main]
     paths:
       - '.github/workflows/**'
       - 'tests/release_deploy_gate.test.mjs'
@@ -11,6 +12,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   release-gate:

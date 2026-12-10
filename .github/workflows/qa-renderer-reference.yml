@@ -2,6 +2,7 @@ name: Record the Flutter 3.47.7 renderer reference
 
 on:
   pull_request:
+    branches: [main]
     paths:
       - '.github/workflows/qa-renderer-reference.yml'
       - 'tools/qa_renderer_reference.py'
@@ -10,6 +11,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   record-renderer:

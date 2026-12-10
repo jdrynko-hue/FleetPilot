@@ -2,6 +2,7 @@ name: QA public API smoke - offline guards only
 
 on:
   pull_request:
+    branches: [main]
     paths:
       - 'tools/qa_public_api_smoke.py'
       - 'tools/test_qa_public_api_smoke.py'
@@ -16,6 +17,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   offline-guards:
